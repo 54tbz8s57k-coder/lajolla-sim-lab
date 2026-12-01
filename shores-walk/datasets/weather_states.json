@@ -1,0 +1,4289 @@
+{
+ "title": "La Jolla Shores weather and atmospheric states",
+ "version": 1,
+ "date": "2026-11-03",
+ "location": {
+  "lat": 32.866,
+  "lon": -117.254,
+  "note": "Scripps Pier"
+ },
+ "notes": "Values are [low, typical, high]. Frequencies: base states are mutually exclusive daily regimes (rows sum to days in month); overlays and events add on top. Everything marked estimate in the md is an estimate.",
+ "schema": {
+  "description": "One parameter set drives the 2D sim (demo/world2d core.js) and the 3D renderer. Units SI. A value written [lo, typ, hi] is a range; the sim samples it per day from a seeded hash and keeps it inside the range.",
+  "WeatherFrame": {
+   "time_utc": "ISO string",
+   "base_state": "state id",
+   "overlays": [
+    "state ids active now, each with weight 0-1"
+   ],
+   "legacy_regime": "S|B|C|M|F|P|A|K|Z (core.js REG key, keeps old seeds valid)",
+   "cloud_layers": [
+    {
+     "genus": "WMO genus",
+     "species": "optional",
+     "base_m": "number",
+     "top_m": "number",
+     "cover": "0-1",
+     "density": "extinction scale 0-1, maps to LWC (g/m3) via beta = 1.5*LWC/(rho_w*reff)",
+     "lwc_gm3": "number",
+     "reff_um": "number",
+     "nd_cm3": "number",
+     "phase": "liquid|ice|mixed",
+     "type": "stratiform|cumuliform|cirriform|anvil",
+     "volumetric": "bool (only one layer ray-marched, others 2D sheets)",
+     "wind_ms": "[u, v]",
+     "noise_seed": "int",
+     "coverage_map": "optional 2D texture name (for rain shafts, holes, burn-off edge)"
+    }
+   ],
+   "fog": {
+    "type": "none|advection|radiation|high_fog|mist|rain_mist",
+    "top_m": "number",
+    "vis_m": "number",
+    "lwc_gm3": "number",
+    "reff_um": "number",
+    "edge": "{dir_deg, speed_ms, softness_m} for an advancing bank"
+   },
+   "aerosol": {
+    "aod500": "number",
+    "angstrom": "number",
+    "type": "marine|urban|smoke|dust|washed",
+    "layer_top_m": "number",
+    "smoke_layer": "{base_m, top_m, aod} optional",
+    "sea_spray": "{plume_height_m, strength 0-1}"
+   },
+   "humidity": {
+    "rh_pct": "surface",
+    "td_c": "dew point"
+   },
+   "temp_c": {
+    "air": "surface air",
+    "sst": "from Scripps Pier monthly",
+    "freezing_level_m": "for melting layer and hail"
+   },
+   "wind": {
+    "speed_ms": "10 m mean",
+    "dir_from_deg": "meteorological",
+    "gust_ms": "peak",
+    "gust_period_s": "mean gap between gusts",
+    "aloft": "[{z_m, speed_ms, dir_from_deg}] for cloud motion and anvil drift"
+   },
+   "rain": {
+    "rate_mmh": "number",
+    "type": "none|drizzle|stratiform|stratiform_heavy|stratiform_with_convective_bursts|showers|virga_or_showers|convective|convective_band",
+    "dsd": "{model: exponential|gamma, N0, mu, lambda}",
+    "dmax_mm": "number",
+    "coverage": "0-1 share of area under rain",
+    "shafts": "[{x_m, y_m, radius_m, rate_mmh, tilt_deg}]"
+   },
+   "hail": {
+    "type": "none|graupel|small_hail",
+    "d_mm": "number",
+    "rate": "stones per m2 per s"
+   },
+   "lightning": {
+    "flash_rate_per_min": "per storm cell",
+    "cg_fraction": "0-1",
+    "pos_cg_fraction": "0-1 of CG",
+    "cells": "[{x_m, y_m, z_base_m, z_top_m, charge_center_m}]",
+    "seed": "int"
+   },
+   "visibility_m": "derived, not set: from fog, rain, aerosol (Koschmieder 3.912/beta)",
+   "surf": {
+    "hs_m": "from swell model",
+    "whitecap_fraction": "derived from wind",
+    "runoff_plume": "0-1 brown water after rain"
+   },
+   "ground": {
+    "sand_wetness": "0-1",
+    "cliff_water": "see cliff runoff section",
+    "puddles": "0-1"
+   },
+   "audio": {
+    "layers": [
+     "sound ids active, with gain"
+    ],
+    "thunder_queue": "[{t_s, distance_m, channel_id}]"
+   }
+  },
+  "derivations": {
+   "cloud_extinction_per_m": "beta = 3*LWC/(2*rho_w*reff) with LWC kg/m3, reff m (computed: LWC 0.3 g/m3, reff 10 um -> 0.045 /m, 22 m visibility)",
+   "rain_extinction_per_km": "beta = pi*N0/Lambda^3 (geometric optics, Q=2): Marshall-Palmer gives 0.365*R^0.63 /km, so Vis_km ~ 10.7*R^-0.63 (computed)",
+   "fog_visibility_km": "0.027*LWC^-0.88 (Kunkel 1984)",
+   "drop_terminal_velocity_ms": "v = 9.65 - 10.3*exp(-0.6*D_mm) (Atlas et al. 1973), D > 0.1 mm",
+   "drop_axis_ratio": "b/a = 1.0048 + 0.0057*D - 2.628*D^2 + 3.682*D^3 - 1.677*D^4, D in cm (Beard & Chuang 1987 fit, as given by Andsager 1999 - unverified coefficients)",
+   "radar_reflectivity": "Z = 200*R^1.6 (Marshall-Palmer)",
+   "whitecap_fraction": "W = 3.84e-6*U10^3.41",
+   "speed_of_sound_ms": "c = 331.3 + 0.606*T_c"
+  }
+ },
+ "monthly_climate": {
+  "source": "TM-270 Lindbergh Field means 1961-1990 (measured); La Jolla adjustments estimate",
+  "rh_mean_pct": [
+   63,
+   66,
+   67,
+   67,
+   71,
+   74,
+   75,
+   74,
+   73,
+   69,
+   66,
+   64
+  ],
+  "wind_mean_ms": [
+   2.7,
+   3.0,
+   3.4,
+   3.5,
+   3.6,
+   3.5,
+   3.4,
+   3.3,
+   3.1,
+   2.9,
+   2.6,
+   2.5
+  ],
+  "wind_prevailing": [
+   "NW",
+   "WNW",
+   "WNW",
+   "WNW",
+   "WNW",
+   "SSW",
+   "WNW",
+   "WNW",
+   "NW",
+   "WNW",
+   "NE",
+   "NE"
+  ],
+  "peak_gust_ms": [
+   28.6,
+   20.6,
+   19.7,
+   17.9,
+   17.9,
+   15.6,
+   13.4,
+   13.0,
+   15.6,
+   14.3,
+   16.5,
+   19.7
+  ],
+  "possible_sunshine_pct": [
+   72,
+   71,
+   70,
+   68,
+   59,
+   58,
+   68,
+   70,
+   69,
+   68,
+   75,
+   73
+  ],
+  "rain_days_ge_0_25mm": [
+   6.3,
+   5.3,
+   6.6,
+   4.3,
+   2.2,
+   1.1,
+   0.5,
+   0.6,
+   1.5,
+   2.3,
+   5.0,
+   5.5
+  ],
+  "thunder_days": [
+   0.2,
+   0.3,
+   0.4,
+   0.2,
+   0.1,
+   0.1,
+   0.2,
+   0.3,
+   0.3,
+   0.3,
+   0.3,
+   0.4
+  ],
+  "dense_fog_days": [
+   3.0,
+   2.5,
+   1.5,
+   1.1,
+   0.6,
+   0.6,
+   0.7,
+   0.6,
+   2.2,
+   3.2,
+   3.5,
+   3.9
+  ],
+  "clear_days": [
+   12.3,
+   10.2,
+   10.8,
+   10.3,
+   8.5,
+   9.3,
+   12.7,
+   15.1,
+   15.0,
+   13.7,
+   14.7,
+   13.6
+  ],
+  "rain_record_rates_mmh": {
+   "5min": 100.6,
+   "60min": 30.7,
+   "source": "TM-270 greatest in 5 min 0.33 in, 60 min 1.21 in (city station)"
+  }
+ },
+ "base_state_percent_by_month": {
+  "clear_sea_breeze": [
+   5,
+   7,
+   7,
+   7,
+   6,
+   5,
+   7,
+   8,
+   9,
+   13,
+   7,
+   4
+  ],
+  "marine_overcast": [
+   8.5,
+   11.9,
+   15.3,
+   25.5,
+   34.5,
+   33.0,
+   22.1,
+   17.1,
+   13.5,
+   17.1,
+   10.8,
+   11.05
+  ],
+  "marine_drizzle_eddy": [
+   1.5,
+   2.1,
+   2.7,
+   4.5,
+   11.5,
+   11.0,
+   3.9,
+   1.9,
+   1.5,
+   1.9,
+   1.2,
+   1.95
+  ],
+  "broken_marine_burnoff": [
+   20,
+   22,
+   28,
+   30,
+   31,
+   42,
+   50,
+   52,
+   50,
+   34,
+   24,
+   22
+  ],
+  "high_mid_cloud": [
+   15,
+   13,
+   11,
+   9,
+   4,
+   3,
+   5,
+   6,
+   7,
+   7,
+   13,
+   18
+  ],
+  "monsoon_convection": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0.9,
+   8.55,
+   10.45,
+   8.5,
+   1.4,
+   0,
+   0
+  ],
+  "tropical_remnant_rain": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0.1,
+   0.45,
+   0.55,
+   1.5,
+   0.6,
+   0,
+   0
+  ],
+  "frontal_stratiform_rain": [
+   7.2,
+   6.8,
+   5.6,
+   3.5,
+   2.1,
+   0.8,
+   0.4,
+   0.4,
+   1.2,
+   2.0,
+   5.6,
+   6.8
+  ],
+  "cold_front_rainband": [
+   3.6,
+   3.4,
+   3.2,
+   2.0,
+   0.9,
+   0.2,
+   0.1,
+   0.1,
+   0.45,
+   1.0,
+   2.8,
+   3.4
+  ],
+  "atmospheric_river": [
+   5.04,
+   4.76,
+   3.2,
+   1.5,
+   0.6,
+   0.2,
+   0.0,
+   0.0,
+   0.15,
+   1.0,
+   3.5,
+   4.76
+  ],
+  "cutoff_low_showers": [
+   2.16,
+   2.04,
+   4.0,
+   3.0,
+   2.4,
+   0.8,
+   0.5,
+   0.5,
+   1.2,
+   1.0,
+   2.1,
+   2.04
+  ],
+  "postfrontal_clear": [
+   7.2,
+   7.2,
+   6.6,
+   4.55,
+   2.8,
+   0.8,
+   0.0,
+   0.0,
+   0.75,
+   2.1,
+   5.85,
+   6.6
+  ],
+  "postfrontal_showers": [
+   4.8,
+   4.8,
+   4.4,
+   2.45,
+   1.2,
+   0.2,
+   0.0,
+   0.0,
+   0.25,
+   0.9,
+   3.15,
+   4.4
+  ],
+  "santa_ana_warm": [
+   6.0,
+   4.5,
+   4.5,
+   4.2,
+   2.1,
+   0.8,
+   0.0,
+   0.0,
+   1.8,
+   11.2,
+   12.0,
+   6.0
+  ],
+  "santa_ana_cold": [
+   14.0,
+   10.5,
+   4.5,
+   2.8,
+   0.9,
+   0.2,
+   0.0,
+   0.0,
+   0.2,
+   2.8,
+   8.0,
+   9.0
+  ],
+  "wildfire_smoke": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   2,
+   3,
+   3,
+   3,
+   1,
+   0
+  ]
+ },
+ "states": [
+  {
+   "id": "clear_sea_breeze",
+   "name": "Clear day, sea breeze",
+   "legacy_regime": "K",
+   "family": "fair",
+   "clouds": [
+    {
+     "genus": "Cumulus",
+     "species": "humilis",
+     "base_m": [
+      800,
+      1200,
+      2000
+     ],
+     "top_m": [
+      1200,
+      1600,
+      2500
+     ],
+     "cover": [
+      0,
+      0.02,
+      0.1
+     ],
+     "lwc_gm3": [
+      0.1,
+      0.3,
+      0.5
+     ],
+     "reff_um": [
+      6,
+      9,
+      12
+     ],
+     "nd_cm3": [
+      100,
+      200,
+      400
+     ],
+     "phase": "liquid",
+     "type": "cumuliform",
+     "note": "inland over Mount Soledad by afternoon only"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": "monthly AERONET La_Jolla p50 (.050-.131)",
+    "angstrom": [
+     0.7,
+     0.9,
+     1.1
+    ],
+    "type": "marine+urban",
+    "mixed_layer_top_m": [
+     300,
+     500,
+     800
+    ],
+    "sea_spray": "light; plume over surf zone"
+   },
+   "humidity": {
+    "rh_pct": [
+     55,
+     70,
+     85
+    ],
+    "td_c": [
+     8,
+     12,
+     16
+    ]
+   },
+   "temp_c": {
+    "air": [
+     17,
+     21,
+     27
+    ],
+    "diurnal_half_range": [
+     3,
+     4.5,
+     6
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     1,
+     4.5,
+     7
+    ],
+    "dir_from_deg": [
+     250,
+     285,
+     300
+    ],
+    "gust_ms": [
+     5,
+     7,
+     9
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    15000,
+    30000,
+    60000
+   ],
+   "sky": "Deep blue zenith, pale whitish horizon from marine haze. Islands faint. Sun bright, sharp shadows.",
+   "sun": "Full sun. Sunset clean but often plain (Sunsethue \"Fair\").",
+   "surf": "Morning glassy, afternoon onshore chop 2-4 m/s builds texture and some whitecaps. Swell per season.",
+   "sound": [
+    "surf break and wash",
+    "wind in ears light",
+    "gulls",
+    "pelican wingbeats rare",
+    "distant traffic on La Jolla Shores Dr",
+    "people on beach"
+   ],
+   "transitions": {
+    "in": [
+     "postfrontal_clear (1-2 days later)",
+     "broken_marine_burnoff (eddy collapse)"
+    ],
+    "out": [
+     "broken_marine_burnoff (marine layer returns at night)",
+     "high_mid_cloud"
+    ],
+    "typical_duration_h": [
+     12,
+     24,
+     72
+    ],
+    "visual": "Marine layer returns as a low grey bank at the horizon at dusk and moves in at 2-5 m/s."
+   },
+   "kind": "base",
+   "days_per_month": [
+    1.55,
+    1.98,
+    2.17,
+    2.1,
+    1.86,
+    1.5,
+    2.17,
+    2.48,
+    2.7,
+    4.03,
+    2.1,
+    1.24
+   ],
+   "days_per_year": 25.9,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "marine_overcast",
+   "name": "May Gray / June Gloom overcast",
+   "legacy_regime": "S",
+   "family": "marine_layer",
+   "clouds": [
+    {
+     "genus": "Stratocumulus",
+     "species": "stratiformis",
+     "base_m": [
+      150,
+      450,
+      900
+     ],
+     "top_m": [
+      400,
+      700,
+      1200
+     ],
+     "cover": [
+      0.85,
+      0.97,
+      1
+     ],
+     "lwc_gm3": [
+      0.1,
+      0.3,
+      0.6
+     ],
+     "reff_um": [
+      6,
+      10,
+      14
+     ],
+     "nd_cm3": [
+      50,
+      150,
+      300
+     ],
+     "phase": "liquid",
+     "type": "stratiform",
+     "note": "LWC rises with height, max just under the inversion. Thickness 200-500 m. Top flat, set by inversion base."
+    }
+   ],
+   "fog": {
+    "type": "high_fog",
+    "note": "cloud base touches bluff tops (+100 m) on low days"
+   },
+   "aerosol": {
+    "aod500": [
+     0.08,
+     0.118,
+     0.2
+    ],
+    "angstrom": [
+     0.6,
+     0.9,
+     1.1
+    ],
+    "type": "marine",
+    "mixed_layer_top_m": "equals cloud top",
+    "sea_spray": "trapped under inversion, adds milky tint"
+   },
+   "humidity": {
+    "rh_pct": [
+     75,
+     85,
+     95
+    ],
+    "td_c": [
+     10,
+     13,
+     16
+    ]
+   },
+   "temp_c": {
+    "air": [
+     15,
+     18,
+     21
+    ],
+    "diurnal_half_range": [
+     1,
+     1.8,
+     2.5
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     1,
+     3,
+     5
+    ],
+    "dir_from_deg": [
+     240,
+     280,
+     300
+    ],
+    "gust_ms": [
+     4,
+     6,
+     8
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    5000,
+    12000,
+    20000
+   ],
+   "sky": "Uniform grey ceiling, subtle darker rolls (cells 1-3 km). Brighter where thinner. No blue. Horizon grey-white.",
+   "sun": "Sun disc invisible or a pale smudge when deck under ~300 m thick. Diffuse light, soft shadows. Grey dusk.",
+   "surf": "Calm to light onshore. Water grey-green, low contrast, flat reflections of the grey ceiling.",
+   "sound": [
+    "surf (sounds closer, damped high end - estimate)",
+    "foghorn: none at Scripps (unverified)",
+    "gulls",
+    "muffled distant traffic"
+   ],
+   "transitions": {
+    "in": [
+     "broken_marine_burnoff (deepening at night)",
+     "clear_sea_breeze (marine layer surge)"
+    ],
+    "out": [
+     "broken_marine_burnoff (burn-off 10-14 h local)",
+     "marine_drizzle_eddy (eddy deepens layer)"
+    ],
+    "typical_duration_h": [
+     12,
+     36,
+     120
+    ],
+    "visual": "Burn-off: deck thins from inland edge seaward; holes open over land first; a band lingers at the beach."
+   },
+   "kind": "base",
+   "days_per_month": [
+    2.64,
+    3.36,
+    4.74,
+    7.65,
+    10.69,
+    9.9,
+    6.85,
+    5.3,
+    4.05,
+    5.3,
+    3.24,
+    3.43
+   ],
+   "days_per_year": 67.1,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "marine_drizzle_eddy",
+   "name": "Deep marine layer with drizzle (Catalina eddy)",
+   "legacy_regime": "S",
+   "family": "marine_layer",
+   "clouds": [
+    {
+     "genus": "Stratus",
+     "species": "nebulosus/opacus",
+     "base_m": [
+      100,
+      300,
+      600
+     ],
+     "top_m": [
+      800,
+      1200,
+      1800
+     ],
+     "cover": [
+      0.95,
+      1,
+      1
+     ],
+     "lwc_gm3": [
+      0.2,
+      0.4,
+      0.7
+     ],
+     "reff_um": [
+      8,
+      12,
+      16
+     ],
+     "nd_cm3": [
+      30,
+      80,
+      150
+     ],
+     "phase": "liquid",
+     "type": "stratiform",
+     "note": "Eddy raises the inversion fast; drizzle forms when deck is over ~400 m thick and droplets are few and large."
+    }
+   ],
+   "fog": {
+    "type": "mist",
+    "vis_m": [
+     1500,
+     4000,
+     8000
+    ]
+   },
+   "aerosol": {
+    "aod500": [
+     0.08,
+     0.12,
+     0.2
+    ],
+    "angstrom": [
+     0.5,
+     0.8,
+     1
+    ],
+    "type": "marine",
+    "mixed_layer_top_m": "cloud top",
+    "sea_spray": "moderate"
+   },
+   "humidity": {
+    "rh_pct": [
+     88,
+     95,
+     100
+    ],
+    "td_c": [
+     11,
+     14,
+     16
+    ]
+   },
+   "temp_c": {
+    "air": [
+     14,
+     17,
+     19
+    ],
+    "diurnal_half_range": [
+     0.5,
+     1,
+     2
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     1,
+     3,
+     6
+    ],
+    "dir_from_deg": [
+     150,
+     190,
+     230
+    ],
+    "gust_ms": [
+     4,
+     6,
+     9
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    1500,
+    4000,
+    8000
+   ],
+   "rain": {
+    "type": "drizzle",
+    "rate_mmh": [
+     0.02,
+     0.1,
+     0.5
+    ],
+    "dsd": {
+     "model": "exponential",
+     "name": "Joss drizzle",
+     "N0_m3mm": 30000,
+     "lambda": "5.7*R^-0.21 /mm"
+    },
+    "dmax_mm": 0.5,
+    "coverage": [
+     0.5,
+     0.9,
+     1
+    ],
+    "note": "Drops 0.05-0.5 mm, fall 0.2-2 m/s, nearly spherical; no streaks; seen as mist and wet sheen. Rarely measurable at gauge."
+   },
+   "sky": "Low dark grey ceiling, featureless. Bluffs north of the pier fade into cloud. Pier end hazy.",
+   "sun": "Not visible. Light level low (about 10-20 percent of clear-sky diffuse at noon, estimate).",
+   "surf": "Southerly ripple, slightly choppy. Sheen on sand and on the pier deck. Fine droplets on lens/eyes.",
+   "sound": [
+    "surf softened",
+    "drip from pier railings and lifeguard tower edges",
+    "tyres hiss on wet road",
+    "gulls"
+   ],
+   "transitions": {
+    "in": [
+     "marine_overcast (eddy spin-up, layer deepens 300 to 1200 m in 6-12 h)"
+    ],
+    "out": [
+     "marine_overcast",
+     "broken_marine_burnoff"
+    ],
+    "typical_duration_h": [
+     6,
+     18,
+     48
+    ],
+    "visual": "Base lowers and darkens; drizzle shows first as a soft haze in the distance."
+   },
+   "kind": "base",
+   "days_per_month": [
+    0.46,
+    0.59,
+    0.84,
+    1.35,
+    3.56,
+    3.3,
+    1.21,
+    0.59,
+    0.45,
+    0.59,
+    0.36,
+    0.6
+   ],
+   "days_per_year": 13.9,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "broken_marine_burnoff",
+   "name": "Morning low cloud, afternoon sun",
+   "legacy_regime": "B",
+   "family": "marine_layer",
+   "clouds": [
+    {
+     "genus": "Stratocumulus",
+     "species": "stratiformis/perlucidus",
+     "base_m": [
+      200,
+      500,
+      900
+     ],
+     "top_m": [
+      500,
+      750,
+      1100
+     ],
+     "cover": [
+      0.1,
+      0.4,
+      0.8
+     ],
+     "lwc_gm3": [
+      0.1,
+      0.25,
+      0.5
+     ],
+     "reff_um": [
+      6,
+      9,
+      12
+     ],
+     "nd_cm3": [
+      80,
+      150,
+      300
+     ],
+     "phase": "liquid",
+     "type": "stratiform",
+     "note": "cover high at dawn, drops through the morning; may re-form at dusk"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": "monthly p50",
+    "angstrom": [
+     0.7,
+     1,
+     1.1
+    ],
+    "type": "marine+urban",
+    "mixed_layer_top_m": [
+     300,
+     500,
+     700
+    ],
+    "sea_spray": "light-moderate"
+   },
+   "humidity": {
+    "rh_pct": [
+     65,
+     78,
+     90
+    ],
+    "td_c": [
+     11,
+     14,
+     17
+    ]
+   },
+   "temp_c": {
+    "air": [
+     17,
+     21,
+     25
+    ],
+    "diurnal_half_range": [
+     2,
+     3,
+     4
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     1,
+     4,
+     6
+    ],
+    "dir_from_deg": [
+     250,
+     280,
+     300
+    ],
+    "gust_ms": [
+     5,
+     7,
+     8
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    8000,
+    20000,
+    35000
+   ],
+   "sky": "Grey dawn breaking to blue by late morning; a low cloud bank offshore all day; scattered cloud cells with bright edges.",
+   "sun": "Sun breaks through around 10-13 h. Sunset often has a low bank at the horizon, sun sets into it.",
+   "surf": "Commonest summer state. Sea breeze chop by 14 h. Clear water days in summer.",
+   "sound": [
+    "surf",
+    "gulls",
+    "pelicans",
+    "beach crowd",
+    "lifeguard tower radio (unverified)",
+    "afternoon wind"
+   ],
+   "transitions": {
+    "in": [
+     "marine_overcast",
+     "clear_sea_breeze"
+    ],
+    "out": [
+     "marine_overcast",
+     "clear_sea_breeze",
+     "high_mid_cloud"
+    ],
+    "typical_duration_h": [
+     24,
+     48,
+     168
+    ],
+    "visual": "Cells shrink by evaporation from edges; gaps grow; leftover band hugs coast."
+   },
+   "kind": "base",
+   "days_per_month": [
+    6.2,
+    6.21,
+    8.68,
+    9.0,
+    9.61,
+    12.6,
+    15.5,
+    16.12,
+    15.0,
+    10.54,
+    7.2,
+    6.82
+   ],
+   "days_per_year": 123.5,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "high_mid_cloud",
+   "name": "Cirrus and altocumulus (hero sunset)",
+   "legacy_regime": "C",
+   "family": "fair",
+   "clouds": [
+    {
+     "genus": "Cirrus",
+     "species": "fibratus/uncinus",
+     "base_m": [
+      7000,
+      9000,
+      11000
+     ],
+     "top_m": [
+      8000,
+      10000,
+      12500
+     ],
+     "cover": [
+      0.1,
+      0.4,
+      0.8
+     ],
+     "lwc_gm3": [
+      0.001,
+      0.01,
+      0.05
+     ],
+     "reff_um": [
+      20,
+      30,
+      60
+     ],
+     "nd_cm3": null,
+     "phase": "ice",
+     "type": "cirriform",
+     "note": "ice water content, not LWC"
+    },
+    {
+     "genus": "Altocumulus",
+     "species": "stratiformis/floccus",
+     "base_m": [
+      3000,
+      4500,
+      6000
+     ],
+     "top_m": [
+      3300,
+      4800,
+      6400
+     ],
+     "cover": [
+      0,
+      0.2,
+      0.5
+     ],
+     "lwc_gm3": [
+      0.05,
+      0.15,
+      0.3
+     ],
+     "reff_um": [
+      8,
+      10,
+      14
+     ],
+     "nd_cm3": [
+      50,
+      100,
+      300
+     ],
+     "phase": "liquid",
+     "type": "cumuliform",
+     "note": "often supercooled liquid; gives the best colour when lit from below at sunset"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": "monthly p50",
+    "angstrom": [
+     0.7,
+     0.9,
+     1.1
+    ],
+    "type": "background",
+    "mixed_layer_top_m": [
+     300,
+     500,
+     800
+    ],
+    "sea_spray": "light"
+   },
+   "humidity": {
+    "rh_pct": [
+     50,
+     62,
+     75
+    ],
+    "td_c": [
+     5,
+     10,
+     14
+    ]
+   },
+   "temp_c": {
+    "air": [
+     16,
+     20,
+     25
+    ],
+    "diurnal_half_range": [
+     3,
+     3.5,
+     5
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     1,
+     3,
+     6
+    ],
+    "dir_from_deg": [
+     240,
+     270,
+     300
+    ],
+    "gust_ms": [
+     4,
+     6,
+     8
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    20000,
+    40000,
+    80000
+   ],
+   "sky": "Blue with white streaks and patches; 22 degree halo possible in cirrostratus; iridescence near the sun in thin altocumulus.",
+   "sun": "Sun bright or slightly veiled. Best sunset odds: cloud lit red-orange from below for 10-25 min after sunset.",
+   "surf": "Usually ahead of a trough; long-period W-NW swell may arrive before the rain.",
+   "sound": [
+    "surf",
+    "gulls",
+    "light wind"
+   ],
+   "transitions": {
+    "in": [
+     "clear_sea_breeze",
+     "broken_marine_burnoff"
+    ],
+    "out": [
+     "frontal_stratiform_rain (cirrus thickens to As over 12-24 h)",
+     "clear_sea_breeze"
+    ],
+    "typical_duration_h": [
+     6,
+     18,
+     48
+    ],
+    "visual": "Approaching front: Ci -> Cs -> As, sun becomes a watery disc, then disappears."
+   },
+   "kind": "base",
+   "days_per_month": [
+    4.65,
+    3.67,
+    3.41,
+    2.7,
+    1.24,
+    0.9,
+    1.55,
+    1.86,
+    2.1,
+    2.17,
+    3.9,
+    5.58
+   ],
+   "days_per_year": 33.7,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "monsoon_convection",
+   "name": "Monsoon moisture, high-based convection",
+   "legacy_regime": "M",
+   "family": "convective",
+   "clouds": [
+    {
+     "genus": "Altocumulus",
+     "species": "castellanus/floccus",
+     "base_m": [
+      3000,
+      4000,
+      5000
+     ],
+     "top_m": [
+      3500,
+      5000,
+      6500
+     ],
+     "cover": [
+      0.2,
+      0.5,
+      0.8
+     ],
+     "lwc_gm3": [
+      0.1,
+      0.2,
+      0.4
+     ],
+     "reff_um": [
+      8,
+      11,
+      15
+     ],
+     "nd_cm3": [
+      100,
+      200,
+      400
+     ],
+     "phase": "liquid",
+     "type": "cumuliform",
+     "note": "castellanus turrets in the morning signal instability"
+    },
+    {
+     "genus": "Cumulonimbus",
+     "species": "capillatus/incus",
+     "base_m": [
+      2500,
+      3500,
+      4500
+     ],
+     "top_m": [
+      10000,
+      12500,
+      15000
+     ],
+     "cover": [
+      0,
+      0.05,
+      0.3
+     ],
+     "lwc_gm3": [
+      0.5,
+      1.5,
+      3
+     ],
+     "reff_um": [
+      10,
+      15,
+      25
+     ],
+     "nd_cm3": [
+      200,
+      400,
+      800
+     ],
+     "phase": "mixed",
+     "type": "cumuliform",
+     "note": "towers over the mountains east by 13-16 h; anvils drift NW over the coast; rarely reach La Jolla"
+    },
+    {
+     "genus": "Cirrus",
+     "species": "spissatus (anvil debris)",
+     "base_m": [
+      9000,
+      11000,
+      13000
+     ],
+     "top_m": [
+      10000,
+      12500,
+      14500
+     ],
+     "cover": [
+      0.1,
+      0.4,
+      0.8
+     ],
+     "lwc_gm3": [
+      0.001,
+      0.01,
+      0.05
+     ],
+     "reff_um": [
+      25,
+      40,
+      70
+     ],
+     "nd_cm3": null,
+     "phase": "ice",
+     "type": "anvil"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.13,
+     0.2,
+     0.28
+    ],
+    "angstrom": [
+     0.9,
+     1.05,
+     1.2
+    ],
+    "type": "urban+dust",
+    "mixed_layer_top_m": [
+     400,
+     700,
+     1200
+    ],
+    "sea_spray": "light"
+   },
+   "humidity": {
+    "rh_pct": [
+     60,
+     72,
+     85
+    ],
+    "td_c": [
+     16,
+     18,
+     21
+    ]
+   },
+   "temp_c": {
+    "air": [
+     22,
+     26,
+     31
+    ],
+    "diurnal_half_range": [
+     2,
+     3,
+     4
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     1,
+     3,
+     6
+    ],
+    "dir_from_deg": [
+     120,
+     160,
+     220
+    ],
+    "gust_ms": [
+     5,
+     8,
+     15
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": [
+     0,
+     0.2,
+     3
+    ],
+    "cg_fraction": [
+     0.2,
+     0.3,
+     0.5
+    ],
+    "pos_cg_fraction": [
+     0.05,
+     0.1,
+     0.2
+    ],
+    "nearest_km": [
+     10,
+     40,
+     80
+    ],
+    "note": "mostly distant over mountains; overhead storm about every other summer (TM-270)"
+   },
+   "visibility_m": [
+    10000,
+    25000,
+    40000
+   ],
+   "rain": {
+    "type": "virga_or_showers",
+    "rate_mmh": [
+     0,
+     1,
+     20
+    ],
+    "dsd": {
+     "model": "exponential",
+     "name": "Joss thunderstorm",
+     "N0_m3mm": 1400,
+     "lambda": "3.0*R^-0.21 /mm"
+    },
+    "dmax_mm": 6,
+    "coverage": [
+     0,
+     0.05,
+     0.3
+    ],
+    "note": "High base and dry sub-cloud air: most rain evaporates as virga. If it reaches the ground: big drops, short burst, under 1 h."
+   },
+   "sky": "Humid, milky blue. Afternoon towers to the east, anvils spreading toward the coast. Dramatic sunsets on anvil undersides.",
+   "sun": "Bright, filtered by anvil cirrus at times. Mammatus under anvils at dusk sometimes.",
+   "surf": "Warm water (20-24 C). S-SSE swell from Mexican hurricanes; Scripps Pier faces it.",
+   "sound": [
+    "distant thunder (rare, > 20 km usually inaudible)",
+    "surf",
+    "muggy calm",
+    "cicadas: none (not a coastal sound, estimate)"
+   ],
+   "transitions": {
+    "in": [
+     "broken_marine_burnoff (marine layer erodes as SE flow aloft arrives)"
+    ],
+    "out": [
+     "broken_marine_burnoff",
+     "tropical_remnant_rain"
+    ],
+    "typical_duration_h": [
+     24,
+     72,
+     168
+    ],
+    "visual": "Marine layer thins and mixes out; mid cloud arrives from the SE."
+   },
+   "kind": "base",
+   "days_per_month": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.27,
+    2.65,
+    3.24,
+    2.55,
+    0.43,
+    0.0,
+    0.0
+   ],
+   "days_per_year": 9.1,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "tropical_remnant_rain",
+   "name": "Tropical storm remnant rain",
+   "legacy_regime": "M",
+   "family": "convective",
+   "clouds": [
+    {
+     "genus": "Nimbostratus",
+     "species": null,
+     "base_m": [
+      600,
+      1200,
+      2000
+     ],
+     "top_m": [
+      6000,
+      9000,
+      12000
+     ],
+     "cover": [
+      0.9,
+      1,
+      1
+     ],
+     "lwc_gm3": [
+      0.3,
+      0.6,
+      1
+     ],
+     "reff_um": [
+      10,
+      14,
+      20
+     ],
+     "nd_cm3": [
+      100,
+      200,
+      400
+     ],
+     "phase": "mixed",
+     "type": "stratiform"
+    },
+    {
+     "genus": "Cumulonimbus",
+     "species": "embedded",
+     "base_m": [
+      600,
+      1000,
+      1500
+     ],
+     "top_m": [
+      10000,
+      13000,
+      16000
+     ],
+     "cover": [
+      0.1,
+      0.3,
+      0.6
+     ],
+     "lwc_gm3": [
+      1,
+      2,
+      4
+     ],
+     "reff_um": [
+      12,
+      18,
+      30
+     ],
+     "nd_cm3": [
+      200,
+      400,
+      800
+     ],
+     "phase": "mixed",
+     "type": "cumuliform"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.05,
+     0.1,
+     0.15
+    ],
+    "angstrom": [
+     0.5,
+     0.8,
+     1
+    ],
+    "type": "washed",
+    "mixed_layer_top_m": null,
+    "sea_spray": "moderate-high"
+   },
+   "humidity": {
+    "rh_pct": [
+     85,
+     95,
+     100
+    ],
+    "td_c": [
+     19,
+     21,
+     23
+    ]
+   },
+   "temp_c": {
+    "air": [
+     21,
+     23,
+     26
+    ],
+    "diurnal_half_range": [
+     0.5,
+     1.5,
+     2
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     5,
+     9,
+     15
+    ],
+    "dir_from_deg": [
+     90,
+     140,
+     180
+    ],
+    "gust_ms": [
+     12,
+     18,
+     25
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": [
+     0,
+     0.5,
+     5
+    ],
+    "cg_fraction": [
+     0.2,
+     0.3,
+     0.4
+    ],
+    "pos_cg_fraction": [
+     0.05,
+     0.1,
+     0.15
+    ],
+    "nearest_km": [
+     2,
+     15,
+     50
+    ]
+   },
+   "visibility_m": [
+    800,
+    3000,
+    8000
+   ],
+   "rain": {
+    "type": "stratiform_with_convective_bursts",
+    "rate_mmh": [
+     2,
+     8,
+     50
+    ],
+    "dsd": {
+     "model": "exponential",
+     "name": "Joss thunderstorm",
+     "N0_m3mm": 1400,
+     "lambda": "3.0*R^-0.21 /mm"
+    },
+    "dmax_mm": 7,
+    "coverage": [
+     0.6,
+     0.9,
+     1
+    ],
+    "note": "Tropical (warm-rain) DSD has many small-medium drops; record La Jolla-area hourly rates 25-30 mm/h. About 1 day a year in the table, mostly remnant moisture; direct tropical cyclone effects on the city: 16 documented cases (TM-270)."
+   },
+   "sky": "Dark, low, ragged scud moving fast from the SE. Rain curtains over the sea.",
+   "sun": "Not visible.",
+   "surf": "Large short-period S-SE wind swell, steep, disorganised; possible coastal flooding at high tide.",
+   "sound": [
+    "heavy rain on sand and water",
+    "gusty wind roar",
+    "thunder (possible)",
+    "runoff gushing down gullies and storm drains",
+    "surf loud and choppy"
+   ],
+   "transitions": {
+    "in": [
+     "monsoon_convection"
+    ],
+    "out": [
+     "monsoon_convection",
+     "broken_marine_burnoff"
+    ],
+    "typical_duration_h": [
+     6,
+     18,
+     36
+    ],
+    "visual": "Cloud shield from the S; bands of heavy rain rotate through."
+   },
+   "kind": "base",
+   "days_per_month": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.03,
+    0.14,
+    0.17,
+    0.45,
+    0.19,
+    0.0,
+    0.0
+   ],
+   "days_per_year": 1.0,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "frontal_stratiform_rain",
+   "name": "Steady rain ahead of a front",
+   "legacy_regime": "F",
+   "family": "frontal",
+   "clouds": [
+    {
+     "genus": "Nimbostratus",
+     "species": null,
+     "base_m": [
+      400,
+      800,
+      1500
+     ],
+     "top_m": [
+      4000,
+      6000,
+      8000
+     ],
+     "cover": [
+      0.95,
+      1,
+      1
+     ],
+     "lwc_gm3": [
+      0.2,
+      0.4,
+      0.8
+     ],
+     "reff_um": [
+      10,
+      14,
+      20
+     ],
+     "nd_cm3": [
+      80,
+      150,
+      300
+     ],
+     "phase": "mixed",
+     "type": "stratiform",
+     "note": "melting layer (bright band) at 1.5-2.5 km in winter"
+    },
+    {
+     "genus": "Stratus fractus",
+     "species": "pannus (scud)",
+     "base_m": [
+      150,
+      300,
+      600
+     ],
+     "top_m": [
+      300,
+      500,
+      900
+     ],
+     "cover": [
+      0.2,
+      0.5,
+      0.8
+     ],
+     "lwc_gm3": [
+      0.1,
+      0.2,
+      0.4
+     ],
+     "reff_um": [
+      8,
+      10,
+      14
+     ],
+     "nd_cm3": [
+      50,
+      100,
+      200
+     ],
+     "phase": "liquid",
+     "type": "stratiform"
+    }
+   ],
+   "fog": {
+    "type": "rain_mist",
+    "vis_m": [
+     3000,
+     8000,
+     15000
+    ]
+   },
+   "aerosol": {
+    "aod500": [
+     0.04,
+     0.078,
+     0.12
+    ],
+    "angstrom": [
+     0.5,
+     0.7,
+     0.9
+    ],
+    "type": "washed",
+    "mixed_layer_top_m": null,
+    "sea_spray": "moderate"
+   },
+   "humidity": {
+    "rh_pct": [
+     85,
+     93,
+     100
+    ],
+    "td_c": [
+     8,
+     11,
+     14
+    ]
+   },
+   "temp_c": {
+    "air": [
+     12,
+     15,
+     18
+    ],
+    "diurnal_half_range": [
+     0.5,
+     1,
+     2
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     4,
+     8,
+     13
+    ],
+    "dir_from_deg": [
+     150,
+     190,
+     230
+    ],
+    "gust_ms": [
+     10,
+     15,
+     20
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    3000,
+    8000,
+    15000
+   ],
+   "rain": {
+    "type": "stratiform",
+    "rate_mmh": [
+     0.5,
+     2,
+     6
+    ],
+    "dsd": {
+     "model": "exponential",
+     "name": "Marshall-Palmer / Joss widespread",
+     "N0_m3mm": 8000,
+     "lambda": "4.1*R^-0.21 /mm"
+    },
+    "dmax_mm": 4,
+    "coverage": [
+     0.8,
+     0.95,
+     1
+    ],
+    "note": "Steady light to moderate rain for 3-12 h. Gentle streaks, mostly 0.5-2 mm drops."
+   },
+   "sky": "Thick uniform grey, darker than marine stratus, scud racing under the deck from the S. Horizon blurred.",
+   "sun": "Not visible; noon light 5-15 percent of clear (estimate).",
+   "surf": "S-SW wind chop, whitecaps; brown runoff plume from Scripps Canyon creeks and storm drains after 1-2 h; long-period W swell often arriving.",
+   "sound": [
+    "rain on sand (soft hiss)",
+    "rain on sea (bright hiss, 13-25 kHz bubble tone for light rain underwater only)",
+    "rain on pier deck and railings",
+    "drips",
+    "wind gusts",
+    "surf louder with chop"
+   ],
+   "transitions": {
+    "in": [
+     "high_mid_cloud (Ci->Cs->As->Ns over 12-36 h)"
+    ],
+    "out": [
+     "cold_front_rainband",
+     "postfrontal_showers"
+    ],
+    "typical_duration_h": [
+     3,
+     8,
+     18
+    ],
+    "visual": "As lowers into Ns; rain starts as virga then light rain; scud forms under it."
+   },
+   "kind": "base",
+   "days_per_month": [
+    2.23,
+    1.92,
+    1.74,
+    1.05,
+    0.65,
+    0.24,
+    0.12,
+    0.12,
+    0.36,
+    0.62,
+    1.68,
+    2.11
+   ],
+   "days_per_year": 12.8,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "cold_front_rainband",
+   "name": "Cold front rainband and wind shift",
+   "legacy_regime": "F",
+   "family": "frontal",
+   "clouds": [
+    {
+     "genus": "Cumulonimbus",
+     "species": "embedded line, shelf cloud on leading edge",
+     "base_m": [
+      400,
+      700,
+      1200
+     ],
+     "top_m": [
+      5000,
+      7000,
+      9000
+     ],
+     "cover": [
+      0.3,
+      0.6,
+      0.9
+     ],
+     "lwc_gm3": [
+      0.8,
+      1.5,
+      3
+     ],
+     "reff_um": [
+      12,
+      16,
+      25
+     ],
+     "nd_cm3": [
+      100,
+      250,
+      500
+     ],
+     "phase": "mixed",
+     "type": "cumuliform"
+    },
+    {
+     "genus": "Nimbostratus",
+     "species": null,
+     "base_m": [
+      500,
+      900,
+      1500
+     ],
+     "top_m": [
+      4000,
+      6000,
+      8000
+     ],
+     "cover": [
+      0.8,
+      0.95,
+      1
+     ],
+     "lwc_gm3": [
+      0.2,
+      0.4,
+      0.7
+     ],
+     "reff_um": [
+      10,
+      14,
+      20
+     ],
+     "nd_cm3": [
+      80,
+      150,
+      300
+     ],
+     "phase": "mixed",
+     "type": "stratiform"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.03,
+     0.06,
+     0.1
+    ],
+    "angstrom": [
+     0.4,
+     0.6,
+     0.8
+    ],
+    "type": "washed",
+    "mixed_layer_top_m": null,
+    "sea_spray": "high"
+   },
+   "humidity": {
+    "rh_pct": [
+     85,
+     95,
+     100
+    ],
+    "td_c": [
+     8,
+     10,
+     13
+    ]
+   },
+   "temp_c": {
+    "air": [
+     10,
+     13,
+     16
+    ],
+    "diurnal_half_range": [
+     0.5,
+     1.5,
+     3
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     6,
+     10,
+     16
+    ],
+    "dir_from_deg": [
+     200,
+     240,
+     300
+    ],
+    "gust_ms": [
+     14,
+     20,
+     29
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": [
+     0,
+     0.1,
+     1
+    ],
+    "cg_fraction": [
+     0.3,
+     0.5,
+     0.7
+    ],
+    "pos_cg_fraction": [
+     0.1,
+     0.25,
+     0.4
+    ],
+    "nearest_km": [
+     1,
+     10,
+     30
+    ],
+    "note": "low-topped winter storms; CG share and +CG share higher than in summer storms (estimate)"
+   },
+   "visibility_m": [
+    800,
+    2000,
+    6000
+   ],
+   "rain": {
+    "type": "convective_band",
+    "rate_mmh": [
+     5,
+     15,
+     60
+    ],
+    "dsd": {
+     "model": "gamma",
+     "name": "Ulbrich gamma, convective shower",
+     "mu": 2,
+     "D0_mm": "0.9*R^0.21 (estimate)",
+     "note": "N0 from R; mu 0-4 for showers"
+    },
+    "dmax_mm": 6,
+    "coverage": [
+     0.3,
+     0.7,
+     1
+    ],
+    "note": "Narrow band 2-10 km wide, passes in 15-60 min. TM-270 records: 8.4 mm in 5 min, 31 mm in 60 min at San Diego."
+   },
+   "sky": "Dark grey-blue wall with a lighter rain curtain; shelf cloud possible; sharp edge of clearing behind.",
+   "sun": "Not visible during band; sun may break out minutes after, giving a rainbow to the east in the afternoon.",
+   "surf": "Wind shifts S to W-NW in minutes; whitecaps everywhere; spray blown off crests.",
+   "sound": [
+    "roar of heavy rain arriving across water (audible 30-60 s before it reaches you)",
+    "gust buffeting",
+    "thunder possible",
+    "small hail rattle possible",
+    "surf"
+   ],
+   "transitions": {
+    "in": [
+     "frontal_stratiform_rain",
+     "atmospheric_river"
+    ],
+    "out": [
+     "postfrontal_showers",
+     "postfrontal_clear"
+    ],
+    "typical_duration_h": [
+     0.3,
+     1,
+     3
+    ],
+    "visual": "Band approaches from the W-NW across the sea as a dark curtain moving 10-15 m/s."
+   },
+   "kind": "base",
+   "days_per_month": [
+    1.12,
+    0.96,
+    0.99,
+    0.6,
+    0.28,
+    0.06,
+    0.03,
+    0.03,
+    0.13,
+    0.31,
+    0.84,
+    1.05
+   ],
+   "days_per_year": 6.4,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "atmospheric_river",
+   "name": "Atmospheric river, long heavy rain",
+   "legacy_regime": "F",
+   "family": "frontal",
+   "clouds": [
+    {
+     "genus": "Nimbostratus",
+     "species": null,
+     "base_m": [
+      300,
+      600,
+      1200
+     ],
+     "top_m": [
+      5000,
+      7000,
+      9000
+     ],
+     "cover": [
+      1,
+      1,
+      1
+     ],
+     "lwc_gm3": [
+      0.3,
+      0.5,
+      1
+     ],
+     "reff_um": [
+      10,
+      15,
+      20
+     ],
+     "nd_cm3": [
+      60,
+      120,
+      250
+     ],
+     "phase": "mixed",
+     "type": "stratiform",
+     "note": "warm, deep moist layer; freezing level high (2.5-3 km)"
+    },
+    {
+     "genus": "Stratus fractus",
+     "species": "pannus",
+     "base_m": [
+      100,
+      250,
+      500
+     ],
+     "top_m": [
+      300,
+      500,
+      800
+     ],
+     "cover": [
+      0.3,
+      0.6,
+      0.9
+     ],
+     "lwc_gm3": [
+      0.1,
+      0.2,
+      0.4
+     ],
+     "reff_um": [
+      8,
+      10,
+      14
+     ],
+     "nd_cm3": [
+      50,
+      100,
+      200
+     ],
+     "phase": "liquid",
+     "type": "stratiform"
+    }
+   ],
+   "fog": {
+    "type": "rain_mist",
+    "vis_m": [
+     1000,
+     3000,
+     8000
+    ]
+   },
+   "aerosol": {
+    "aod500": [
+     0.03,
+     0.05,
+     0.08
+    ],
+    "angstrom": [
+     0.3,
+     0.5,
+     0.7
+    ],
+    "type": "washed",
+    "mixed_layer_top_m": null,
+    "sea_spray": "high"
+   },
+   "humidity": {
+    "rh_pct": [
+     92,
+     97,
+     100
+    ],
+    "td_c": [
+     11,
+     13,
+     16
+    ]
+   },
+   "temp_c": {
+    "air": [
+     13,
+     16,
+     18
+    ],
+    "diurnal_half_range": [
+     0.3,
+     0.8,
+     1.5
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     6,
+     11,
+     16
+    ],
+    "dir_from_deg": [
+     170,
+     200,
+     230
+    ],
+    "gust_ms": [
+     14,
+     20,
+     27
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": [
+     0,
+     0,
+     0.2
+    ],
+    "cg_fraction": [
+     0.3,
+     0.5,
+     0.7
+    ],
+    "pos_cg_fraction": [
+     0.1,
+     0.2,
+     0.3
+    ],
+    "nearest_km": [
+     5,
+     20,
+     50
+    ]
+   },
+   "visibility_m": [
+    1000,
+    3000,
+    8000
+   ],
+   "rain": {
+    "type": "stratiform_heavy",
+    "rate_mmh": [
+     2,
+     6,
+     25
+    ],
+    "dsd": {
+     "model": "exponential",
+     "name": "Marshall-Palmer / Joss widespread",
+     "N0_m3mm": 8000,
+     "lambda": "4.1*R^-0.21 /mm"
+    },
+    "dmax_mm": 5,
+    "coverage": [
+     0.95,
+     1,
+     1
+    ],
+    "note": "Rain for 12-48 h; 25-75 mm storm totals; warm-rain processes add small drops. ARs give a large share of SoCal annual rain (10-40 percent, see sources)."
+   },
+   "sky": "Very dark grey, low, layered. Rain veils hide the pier end. Water streaming everywhere.",
+   "sun": "Not visible.",
+   "surf": "Big S-SW wind waves plus W swell; storm surge small; high tide + surf floods the boardwalk area (estimate). Brown water.",
+   "sound": [
+    "heavy rain on sand, sea and roofs",
+    "runoff in gullies and drains",
+    "gusts",
+    "surf heavy",
+    "flapping flags/lifeguard tower hardware"
+   ],
+   "transitions": {
+    "in": [
+     "frontal_stratiform_rain"
+    ],
+    "out": [
+     "cold_front_rainband",
+     "postfrontal_showers"
+    ],
+    "typical_duration_h": [
+     12,
+     24,
+     60
+    ],
+    "visual": "Hard to tell from frontal rain but heavier and longer; low scud constant."
+   },
+   "kind": "base",
+   "days_per_month": [
+    1.56,
+    1.34,
+    0.99,
+    0.45,
+    0.19,
+    0.06,
+    0.0,
+    0.0,
+    0.05,
+    0.31,
+    1.05,
+    1.48
+   ],
+   "days_per_year": 7.5,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "cutoff_low_showers",
+   "name": "Cut-off low, showers and thunder",
+   "legacy_regime": "F",
+   "family": "convective",
+   "clouds": [
+    {
+     "genus": "Cumulus",
+     "species": "congestus",
+     "base_m": [
+      500,
+      900,
+      1500
+     ],
+     "top_m": [
+      2000,
+      4000,
+      6000
+     ],
+     "cover": [
+      0.2,
+      0.4,
+      0.7
+     ],
+     "lwc_gm3": [
+      0.3,
+      0.8,
+      1.5
+     ],
+     "reff_um": [
+      8,
+      12,
+      16
+     ],
+     "nd_cm3": [
+      100,
+      200,
+      400
+     ],
+     "phase": "liquid",
+     "type": "cumuliform"
+    },
+    {
+     "genus": "Cumulonimbus",
+     "species": "calvus/capillatus",
+     "base_m": [
+      500,
+      900,
+      1500
+     ],
+     "top_m": [
+      6000,
+      8000,
+      10000
+     ],
+     "cover": [
+      0,
+      0.15,
+      0.4
+     ],
+     "lwc_gm3": [
+      1,
+      2,
+      3
+     ],
+     "reff_um": [
+      12,
+      18,
+      30
+     ],
+     "nd_cm3": [
+      100,
+      250,
+      500
+     ],
+     "phase": "mixed",
+     "type": "cumuliform",
+     "note": "cold air aloft (-20 to -25 C at 500 hPa) makes deep showers over warm sea"
+    },
+    {
+     "genus": "Altostratus",
+     "species": null,
+     "base_m": [
+      3000,
+      4500,
+      6000
+     ],
+     "top_m": [
+      4000,
+      6000,
+      8000
+     ],
+     "cover": [
+      0.2,
+      0.5,
+      0.9
+     ],
+     "lwc_gm3": [
+      0.05,
+      0.15,
+      0.3
+     ],
+     "reff_um": [
+      8,
+      10,
+      14
+     ],
+     "nd_cm3": [
+      50,
+      100,
+      200
+     ],
+     "phase": "mixed",
+     "type": "stratiform"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.04,
+     0.07,
+     0.1
+    ],
+    "angstrom": [
+     0.5,
+     0.7,
+     0.9
+    ],
+    "type": "washed",
+    "mixed_layer_top_m": null,
+    "sea_spray": "moderate"
+   },
+   "humidity": {
+    "rh_pct": [
+     65,
+     80,
+     95
+    ],
+    "td_c": [
+     7,
+     10,
+     13
+    ]
+   },
+   "temp_c": {
+    "air": [
+     12,
+     16,
+     19
+    ],
+    "diurnal_half_range": [
+     1.5,
+     3,
+     4
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     2,
+     6,
+     10
+    ],
+    "dir_from_deg": [
+     140,
+     220,
+     300
+    ],
+    "gust_ms": [
+     8,
+     13,
+     20
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": [
+     0,
+     0.3,
+     2
+    ],
+    "cg_fraction": [
+     0.3,
+     0.5,
+     0.7
+    ],
+    "pos_cg_fraction": [
+     0.1,
+     0.2,
+     0.4
+    ],
+    "nearest_km": [
+     1,
+     10,
+     40
+    ]
+   },
+   "visibility_m": [
+    1500,
+    8000,
+    30000
+   ],
+   "rain": {
+    "type": "showers",
+    "rate_mmh": [
+     1,
+     8,
+     40
+    ],
+    "dsd": {
+     "model": "gamma",
+     "name": "Ulbrich gamma, convective shower",
+     "mu": 2,
+     "D0_mm": "0.9*R^0.21 (estimate)",
+     "note": "N0 from R; mu 0-4 for showers"
+    },
+    "dmax_mm": 6,
+    "coverage": [
+     0.1,
+     0.3,
+     0.6
+    ],
+    "note": "Showers 10-40 min, sun between. Graupel/small hail common in the strongest cells."
+   },
+   "hail": {
+    "type": "graupel_or_small_hail",
+    "d_mm": [
+     2,
+     4,
+     8
+    ],
+    "prob_given_state": 0.25
+   },
+   "sky": "Towers with hard edges and dark bases; rain shafts below; sunlit cloud next to black. Can last 2-4 days.",
+   "sun": "Alternates. Rainbows with afternoon sun in the west and showers to the east.",
+   "surf": "Mixed swell, local gusts under cells; waterspouts possible offshore.",
+   "sound": [
+    "showers arriving and leaving",
+    "thunder (most coastal thunder comes from these and fronts, per TM-270 winter maximum)",
+    "graupel rattle",
+    "surf"
+   ],
+   "transitions": {
+    "in": [
+     "high_mid_cloud",
+     "marine_overcast (spring cut-offs deepen the marine layer first)"
+    ],
+    "out": [
+     "postfrontal_clear",
+     "broken_marine_burnoff"
+    ],
+    "typical_duration_h": [
+     12,
+     36,
+     96
+    ],
+    "visual": "Cumulus grow by noon; showers peak afternoon over land, night over sea."
+   },
+   "kind": "base",
+   "days_per_month": [
+    0.67,
+    0.58,
+    1.24,
+    0.9,
+    0.74,
+    0.24,
+    0.15,
+    0.15,
+    0.36,
+    0.31,
+    0.63,
+    0.63
+   ],
+   "days_per_year": 6.6,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "postfrontal_clear",
+   "name": "Crisp clearing behind a front",
+   "legacy_regime": "P",
+   "family": "fair",
+   "clouds": [
+    {
+     "genus": "Cumulus",
+     "species": "humilis/mediocris",
+     "base_m": [
+      900,
+      1300,
+      1800
+     ],
+     "top_m": [
+      1500,
+      2500,
+      3500
+     ],
+     "cover": [
+      0.05,
+      0.25,
+      0.5
+     ],
+     "lwc_gm3": [
+      0.2,
+      0.4,
+      0.8
+     ],
+     "reff_um": [
+      7,
+      10,
+      13
+     ],
+     "nd_cm3": [
+      80,
+      150,
+      300
+     ],
+     "phase": "liquid",
+     "type": "cumuliform",
+     "note": "cloud streets offshore aligned with NW wind"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.04,
+     0.056,
+     0.075
+    ],
+    "angstrom": [
+     0.5,
+     0.65,
+     0.8
+    ],
+    "type": "clean marine",
+    "mixed_layer_top_m": [
+     800,
+     1200,
+     1800
+    ],
+    "sea_spray": "moderate-high (wind)"
+   },
+   "humidity": {
+    "rh_pct": [
+     45,
+     58,
+     70
+    ],
+    "td_c": [
+     2,
+     6,
+     9
+    ]
+   },
+   "temp_c": {
+    "air": [
+     13,
+     17,
+     20
+    ],
+    "diurnal_half_range": [
+     3,
+     4,
+     5
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     4,
+     7,
+     11
+    ],
+    "dir_from_deg": [
+     290,
+     315,
+     330
+    ],
+    "gust_ms": [
+     9,
+     13,
+     17
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    40000,
+    70000,
+    120000
+   ],
+   "sky": "Deepest blue of the year; snow on distant peaks (not visible from the beach, estimate); San Clemente/Catalina islands sharp.",
+   "sun": "Strong light, crisp shadows, high contrast. Clean, saturated sunsets with cumulus.",
+   "surf": "Large W-NW groundswell, 12-17 s; NW wind chop; spray blown off crests; whitecaps.",
+   "sound": [
+    "strong wind in ears and on clothing",
+    "big surf boom and long wash",
+    "sand blowing (saltation hiss) when wind > 8 m/s",
+    "gulls hanging in wind"
+   ],
+   "transitions": {
+    "in": [
+     "cold_front_rainband",
+     "postfrontal_showers"
+    ],
+    "out": [
+     "clear_sea_breeze",
+     "santa_ana_cold",
+     "broken_marine_burnoff"
+    ],
+    "typical_duration_h": [
+     12,
+     24,
+     48
+    ],
+    "visual": "Clearing line moves from NW; cumulus flatten and shrink by evening."
+   },
+   "kind": "base",
+   "days_per_month": [
+    2.23,
+    2.03,
+    2.05,
+    1.36,
+    0.87,
+    0.24,
+    0.0,
+    0.0,
+    0.22,
+    0.65,
+    1.76,
+    2.05
+   ],
+   "days_per_year": 13.5,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "postfrontal_showers",
+   "name": "Post-frontal showers, rainbows",
+   "legacy_regime": "P",
+   "family": "convective",
+   "clouds": [
+    {
+     "genus": "Cumulus",
+     "species": "congestus",
+     "base_m": [
+      600,
+      1000,
+      1500
+     ],
+     "top_m": [
+      2000,
+      3500,
+      5000
+     ],
+     "cover": [
+      0.2,
+      0.4,
+      0.6
+     ],
+     "lwc_gm3": [
+      0.3,
+      0.8,
+      1.5
+     ],
+     "reff_um": [
+      8,
+      12,
+      16
+     ],
+     "nd_cm3": [
+      80,
+      150,
+      300
+     ],
+     "phase": "liquid",
+     "type": "cumuliform"
+    },
+    {
+     "genus": "Cumulonimbus",
+     "species": "calvus",
+     "base_m": [
+      600,
+      1000,
+      1500
+     ],
+     "top_m": [
+      4500,
+      6000,
+      8000
+     ],
+     "cover": [
+      0,
+      0.1,
+      0.3
+     ],
+     "lwc_gm3": [
+      1,
+      1.5,
+      3
+     ],
+     "reff_um": [
+      12,
+      16,
+      25
+     ],
+     "nd_cm3": [
+      80,
+      200,
+      400
+     ],
+     "phase": "mixed",
+     "type": "cumuliform",
+     "note": "low-topped winter Cb; tops often below -20 C level is enough for lightning"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.04,
+     0.06,
+     0.08
+    ],
+    "angstrom": [
+     0.5,
+     0.65,
+     0.8
+    ],
+    "type": "clean marine",
+    "mixed_layer_top_m": null,
+    "sea_spray": "high"
+   },
+   "humidity": {
+    "rh_pct": [
+     55,
+     70,
+     90
+    ],
+    "td_c": [
+     3,
+     7,
+     10
+    ]
+   },
+   "temp_c": {
+    "air": [
+     11,
+     15,
+     18
+    ],
+    "diurnal_half_range": [
+     2,
+     3,
+     4
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     5,
+     8,
+     12
+    ],
+    "dir_from_deg": [
+     280,
+     305,
+     330
+    ],
+    "gust_ms": [
+     11,
+     15,
+     20
+    ]
+   },
+   "lightning": {
+    "flash_rate_per_min": [
+     0,
+     0.05,
+     0.5
+    ],
+    "cg_fraction": [
+     0.4,
+     0.6,
+     0.8
+    ],
+    "pos_cg_fraction": [
+     0.1,
+     0.3,
+     0.5
+    ],
+    "nearest_km": [
+     2,
+     15,
+     40
+    ]
+   },
+   "visibility_m": [
+    3000,
+    40000,
+    80000
+   ],
+   "rain": {
+    "type": "showers",
+    "rate_mmh": [
+     1,
+     6,
+     30
+    ],
+    "dsd": {
+     "model": "gamma",
+     "name": "Ulbrich gamma, convective shower",
+     "mu": 2,
+     "D0_mm": "0.9*R^0.21 (estimate)",
+     "note": "N0 from R; mu 0-4 for showers"
+    },
+    "dmax_mm": 6,
+    "coverage": [
+     0.05,
+     0.2,
+     0.4
+    ],
+    "note": "Brief showers 5-20 min moving from the NW at 8-15 m/s."
+   },
+   "hail": {
+    "type": "graupel",
+    "d_mm": [
+     2,
+     3,
+     6
+    ],
+    "prob_given_state": 0.15
+   },
+   "sky": "Blue between towering white cumulus with grey bases; rain shafts visible offshore; sharp shadows race across the sand.",
+   "sun": "Sun between showers; rainbows (primary 42 deg, secondary 51 deg) in morning to the W over sea, afternoon to the E over land.",
+   "surf": "Big W-NW swell; gusty; whitecaps; spray; waterspouts possible.",
+   "sound": [
+    "showers sweep through, hiss rises and falls",
+    "gusts",
+    "big surf",
+    "graupel pings on pier rail",
+    "thunder rare"
+   ],
+   "transitions": {
+    "in": [
+     "cold_front_rainband"
+    ],
+    "out": [
+     "postfrontal_clear"
+    ],
+    "typical_duration_h": [
+     3,
+     8,
+     24
+    ],
+    "visual": "Shower cells grow and decay on 30-60 min life cycles."
+   },
+   "kind": "base",
+   "days_per_month": [
+    1.49,
+    1.36,
+    1.36,
+    0.73,
+    0.37,
+    0.06,
+    0.0,
+    0.0,
+    0.07,
+    0.28,
+    0.95,
+    1.36
+   ],
+   "days_per_year": 8.0,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "santa_ana_warm",
+   "name": "Santa Ana, warm and dry",
+   "legacy_regime": "A",
+   "family": "offshore",
+   "clouds": [
+    {
+     "genus": "Cirrus",
+     "species": "fibratus",
+     "base_m": [
+      8000,
+      10000,
+      12000
+     ],
+     "top_m": [
+      9000,
+      11000,
+      13000
+     ],
+     "cover": [
+      0,
+      0.05,
+      0.3
+     ],
+     "lwc_gm3": [
+      0.001,
+      0.005,
+      0.02
+     ],
+     "reff_um": [
+      20,
+      30,
+      50
+     ],
+     "nd_cm3": null,
+     "phase": "ice",
+     "type": "cirriform"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.025,
+     0.04,
+     0.1
+    ],
+    "angstrom": [
+     0.7,
+     0.87,
+     1
+    ],
+    "type": "dry continental/dust; smoke if fires",
+    "mixed_layer_top_m": [
+     200,
+     500,
+     1000
+    ],
+    "sea_spray": "blown seaward off crests"
+   },
+   "humidity": {
+    "rh_pct": [
+     5,
+     15,
+     30
+    ],
+    "td_c": [
+     -15,
+     -5,
+     5
+    ]
+   },
+   "temp_c": {
+    "air": [
+     24,
+     30,
+     38
+    ],
+    "diurnal_half_range": [
+     5,
+     7,
+     10
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     2,
+     6,
+     10
+    ],
+    "dir_from_deg": [
+     30,
+     60,
+     90
+    ],
+    "gust_ms": [
+     10,
+     15,
+     22
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    60000,
+    100000,
+    150000
+   ],
+   "sky": "Very clear, deep blue, sharp horizon; mountains and islands crisp. Sometimes brown smoke or dust layer offshore.",
+   "sun": "Harsh light. Sunset clean, often deep orange-red if smoke aloft. Green flash chance high (clean horizon).",
+   "surf": "Offshore wind grooms the faces; spray plumes blown back off breaking crests; water can cool from upwelling.",
+   "sound": [
+    "warm offshore gusts in dry palm and eucalyptus fronds on the bluff (estimate)",
+    "surf with hollow, clean breaks",
+    "spray hiss",
+    "sirens in fire weather (estimate)"
+   ],
+   "transitions": {
+    "in": [
+     "postfrontal_clear (high builds over Great Basin)",
+     "clear_sea_breeze"
+    ],
+    "out": [
+     "clear_sea_breeze (sea breeze returns, often with a sudden marine surge)",
+     "wildfire_smoke"
+    ],
+    "typical_duration_h": [
+     12,
+     48,
+     192
+    ],
+    "visual": "End: a fog bank or marine layer surges back in hours (temperature can drop 10 C)."
+   },
+   "kind": "base",
+   "days_per_month": [
+    1.86,
+    1.27,
+    1.4,
+    1.26,
+    0.65,
+    0.24,
+    0.0,
+    0.0,
+    0.54,
+    3.47,
+    3.6,
+    1.86
+   ],
+   "days_per_year": 16.1,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "santa_ana_cold",
+   "name": "Santa Ana, cool and dry (winter)",
+   "legacy_regime": "A",
+   "family": "offshore",
+   "clouds": [],
+   "fog": {
+    "type": "radiation_fog_drift",
+    "note": "possible at dawn when land breeze carries valley fog to the shore"
+   },
+   "aerosol": {
+    "aod500": [
+     0.02,
+     0.035,
+     0.06
+    ],
+    "angstrom": [
+     0.7,
+     0.85,
+     1
+    ],
+    "type": "dry continental",
+    "mixed_layer_top_m": [
+     100,
+     300,
+     600
+    ],
+    "sea_spray": "blown seaward"
+   },
+   "humidity": {
+    "rh_pct": [
+     8,
+     20,
+     40
+    ],
+    "td_c": [
+     -15,
+     -6,
+     2
+    ]
+   },
+   "temp_c": {
+    "air": [
+     10,
+     18,
+     24
+    ],
+    "diurnal_half_range": [
+     5,
+     7,
+     9
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     2,
+     5,
+     9
+    ],
+    "dir_from_deg": [
+     20,
+     50,
+     80
+    ],
+    "gust_ms": [
+     8,
+     12,
+     18
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    80000,
+    120000,
+    160000
+   ],
+   "sky": "Cloudless; darkest blue; nights very clear, stars sharp, cold dawns.",
+   "sun": "Low winter sun, long shadows, clean sunsets.",
+   "surf": "Groomed offshore; winter NW swell.",
+   "sound": [
+    "dry gusts",
+    "surf clean",
+    "little else; quiet beach"
+   ],
+   "transitions": {
+    "in": [
+     "postfrontal_clear"
+    ],
+    "out": [
+     "clear_sea_breeze",
+     "high_mid_cloud"
+    ],
+    "typical_duration_h": [
+     12,
+     36,
+     96
+    ],
+    "visual": "Gradual return of onshore flow and haze."
+   },
+   "kind": "base",
+   "days_per_month": [
+    4.34,
+    2.97,
+    1.4,
+    0.84,
+    0.28,
+    0.06,
+    0.0,
+    0.0,
+    0.06,
+    0.87,
+    2.4,
+    2.79
+   ],
+   "days_per_year": 16.0,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "wildfire_smoke",
+   "name": "Wildfire smoke aloft or at surface",
+   "legacy_regime": "Z",
+   "family": "aerosol",
+   "clouds": [
+    {
+     "genus": "Stratocumulus",
+     "species": null,
+     "base_m": [
+      200,
+      500,
+      900
+     ],
+     "top_m": [
+      500,
+      750,
+      1100
+     ],
+     "cover": [
+      0,
+      0.3,
+      0.7
+     ],
+     "lwc_gm3": [
+      0.1,
+      0.2,
+      0.4
+     ],
+     "reff_um": [
+      6,
+      8,
+      11
+     ],
+     "nd_cm3": [
+      150,
+      300,
+      600
+     ],
+     "phase": "liquid",
+     "type": "stratiform",
+     "note": "more, smaller droplets in smoky air"
+    }
+   ],
+   "fog": null,
+   "aerosol": {
+    "aod500": [
+     0.3,
+     0.7,
+     2.4
+    ],
+    "angstrom": [
+     1.2,
+     1.6,
+     2
+    ],
+    "type": "smoke",
+    "mixed_layer_top_m": "smoke layer 1-5 km aloft",
+    "sea_spray": "light",
+    "note": "AERONET La_Jolla max AOD500 2.42 on 2020-09-10"
+   },
+   "humidity": {
+    "rh_pct": [
+     30,
+     55,
+     75
+    ],
+    "td_c": [
+     2,
+     10,
+     15
+    ]
+   },
+   "temp_c": {
+    "air": [
+     18,
+     24,
+     32
+    ],
+    "diurnal_half_range": [
+     2,
+     3,
+     5
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     1,
+     4,
+     8
+    ],
+    "dir_from_deg": [
+     30,
+     280,
+     320
+    ],
+    "gust_ms": [
+     5,
+     8,
+     14
+    ]
+   },
+   "rain": {
+    "type": "none",
+    "rate_mmh": [
+     0,
+     0,
+     0
+    ],
+    "dsd": null,
+    "dmax_mm": 0,
+    "coverage": 0
+   },
+   "lightning": {
+    "flash_rate_per_min": 0,
+    "cg_fraction": 0,
+    "pos_cg_fraction": 0,
+    "nearest_km": null
+   },
+   "visibility_m": [
+    3000,
+    10000,
+    30000
+   ],
+   "sky": "Yellow-brown to orange cast; blue gone above AOD ~1; sun a red or copper disc you can look at (do not, in real life).",
+   "sun": "Orange-red disc high in the sky; dim, warm light, weak shadows. Ash flakes possible.",
+   "surf": "Normal; the water reflects a brownish sky.",
+   "sound": [
+    "muffled",
+    "distant aircraft (firefighting, estimate)",
+    "surf"
+   ],
+   "transitions": {
+    "in": [
+     "santa_ana_warm",
+     "broken_marine_burnoff"
+    ],
+    "out": [
+     "broken_marine_burnoff",
+     "clear_sea_breeze"
+    ],
+    "typical_duration_h": [
+     24,
+     96,
+     240
+    ],
+    "visual": "Smoke arrives as a brown band aloft before it reaches the surface."
+   },
+   "kind": "base",
+   "days_per_month": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.3,
+    0.62,
+    0.93,
+    0.9,
+    0.93,
+    0.3,
+    0.0
+   ],
+   "days_per_year": 4.0,
+   "freq_basis": "Refines core.js REGW (KSAN/KNZY sunset METARs 2005-2024, shapes estimated) with split fractions that are estimates."
+  },
+  {
+   "id": "advection_sea_fog",
+   "name": "Advection (sea) fog, dense",
+   "family": "fog",
+   "applies_to": [
+    "marine_overcast",
+    "broken_marine_burnoff",
+    "clear_sea_breeze",
+    "santa_ana_warm (on its end)"
+   ],
+   "days_per_month": [
+    3.0,
+    2.5,
+    1.5,
+    1.1,
+    0.6,
+    0.6,
+    0.7,
+    0.6,
+    2.2,
+    3.2,
+    3.5,
+    3.9
+   ],
+   "days_per_year": 23.4,
+   "freq_basis": "Measured: TM-270 Lindbergh Field days with visibility 1/4 mile or less, 1961-1990. Peak Oct-Feb, mostly early morning. La Jolla not measured.",
+   "fog": {
+    "type": "advection",
+    "top_m": [
+     30,
+     100,
+     300
+    ],
+    "vis_m": [
+     50,
+     200,
+     400
+    ],
+    "lwc_gm3": [
+     0.05,
+     0.15,
+     0.4
+    ],
+    "reff_um": [
+     4,
+     8,
+     12
+    ],
+    "nd_cm3": [
+     50,
+     150,
+     300
+    ],
+    "formula": "Vis_km = 0.027 * LWC^-0.88 (Kunkel 1984)"
+   },
+   "humidity": {
+    "rh_pct": [
+     97,
+     100,
+     100
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     0,
+     2,
+     4
+    ],
+    "dir_from_deg": [
+     250,
+     280,
+     320
+    ],
+    "gust_ms": [
+     3,
+     5,
+     6
+    ]
+   },
+   "visibility_m": [
+    50,
+    200,
+    400
+   ],
+   "sky": "Sky above may be blue (shallow fog top 30-100 m): bright white glow overhead, sun a pale disc. Fog bank visible offshore as a white wall before it arrives.",
+   "sun": "Sun disc visible through thin fog with a white fogbow (opposite the sun, 40 deg radius) possible.",
+   "surf": "Surf heard, not seen past 100-200 m. Pier fades out piling by piling. Water flat grey.",
+   "sound": [
+    "surf (seems all around)",
+    "drips from pier deck",
+    "muffled voices",
+    "gulls invisible"
+   ],
+   "transitions": {
+    "in": "Bank moves onshore at the wind speed (1-4 m/s); edge is a soft wall 50-200 m thick.",
+    "out": "Lifts into stratus by 9-11 h or burns from the land side.",
+    "typical_duration_h": [
+     2,
+     5,
+     12
+    ]
+   },
+   "kind": "overlay"
+  },
+  {
+   "id": "radiation_fog_drift",
+   "name": "Radiation fog drifting from valleys",
+   "family": "fog",
+   "applies_to": [
+    "santa_ana_cold",
+    "postfrontal_clear",
+    "clear_sea_breeze"
+   ],
+   "days_per_month": [
+    1,
+    1,
+    0.5,
+    0.2,
+    0,
+    0,
+    0,
+    0,
+    0.2,
+    0.5,
+    1,
+    1
+   ],
+   "days_per_year": 5.4,
+   "freq_basis": "Estimate. Radiation fog forms inland (Rose Canyon, Mission Valley) on clear calm winter nights; land breeze can bring it to the shore at dawn.",
+   "fog": {
+    "type": "radiation",
+    "top_m": [
+     10,
+     50,
+     150
+    ],
+    "vis_m": [
+     100,
+     500,
+     1000
+    ],
+    "lwc_gm3": [
+     0.02,
+     0.08,
+     0.2
+    ],
+    "reff_um": [
+     3,
+     6,
+     10
+    ],
+    "nd_cm3": [
+     100,
+     300,
+     600
+    ]
+   },
+   "humidity": {
+    "rh_pct": [
+     97,
+     100,
+     100
+    ]
+   },
+   "wind": {
+    "speed_ms": [
+     0,
+     1,
+     2
+    ],
+    "dir_from_deg": [
+     40,
+     80,
+     120
+    ],
+    "gust_ms": [
+     1,
+     2,
+     3
+    ]
+   },
+   "visibility_m": [
+    100,
+    500,
+    1000
+   ],
+   "sky": "Clear above; shallow fog patches in low spots and along Scripps canyon mouth; burns off by 8-9 h.",
+   "sun": "Low sun makes crepuscular shafts in the fog.",
+   "surf": "Calm.",
+   "sound": [
+    "still, quiet",
+    "surf"
+   ],
+   "transitions": {
+    "in": "Forms after midnight in calm air, drifts seaward with land breeze.",
+    "out": "Evaporates within 1-2 h of sunrise.",
+    "typical_duration_h": [
+     1,
+     3,
+     5
+    ]
+   },
+   "kind": "overlay"
+  },
+  {
+   "id": "thunderstorm",
+   "name": "Thunderstorm overhead or within earshot",
+   "family": "convective",
+   "kind": "event",
+   "applies_to": [
+    "cold_front_rainband",
+    "postfrontal_showers",
+    "cutoff_low_showers",
+    "monsoon_convection",
+    "tropical_remnant_rain",
+    "atmospheric_river"
+   ],
+   "days_per_month": [
+    0.2,
+    0.3,
+    0.4,
+    0.2,
+    0.1,
+    0.1,
+    0.2,
+    0.3,
+    0.3,
+    0.3,
+    0.3,
+    0.4
+   ],
+   "days_per_year": 3.1,
+   "freq_basis": "Measured: TM-270 Lindbergh Field thunderstorm days, 1961-1990 means (3.0 long-term; 0 in some years, 11 in 1936). Most storms give 1-2 claps.",
+   "lightning": {
+    "flash_rate_per_min": [
+     0.05,
+     0.5,
+     5
+    ],
+    "cg_fraction": [
+     0.2,
+     0.4,
+     0.7
+    ],
+    "pos_cg_fraction": [
+     0.05,
+     0.2,
+     0.4
+    ],
+    "nearest_km": [
+     1,
+     8,
+     25
+    ],
+    "ground_flash_density_km2_yr": "< 0.1 (NLDN, US west coast)",
+    "flash_duration_s": [
+     0.2,
+     0.4,
+     1
+    ],
+    "strokes_per_flash": [
+     1,
+     3,
+     10
+    ]
+   },
+   "rain": {
+    "type": "convective",
+    "rate_mmh": [
+     10,
+     25,
+     100
+    ],
+    "dsd": {
+     "model": "exponential",
+     "name": "Joss thunderstorm",
+     "N0_m3mm": 1400,
+     "lambda": "3.0*R^-0.21 /mm"
+    },
+    "dmax_mm": 7,
+    "coverage": [
+     0.2,
+     0.5,
+     0.9
+    ],
+    "note": "Peak 5-min rate up to 100 mm/h (TM-270: 0.33 in in 5 min)."
+   },
+   "hail": {
+    "type": "small_hail",
+    "d_mm": [
+     3,
+     5,
+     10
+    ],
+    "prob_given_state": 0.3
+   },
+   "sky": "See thunderstorm physics section.",
+   "sun": "Usually hidden.",
+   "surf": "Gust front whitecaps; rain-flattened sea surface under the core (heavy rain damps capillary waves).",
+   "sound": [
+    "thunder clap (near, < 3 km)",
+    "thunder rumble (3-15 km)",
+    "rain roar",
+    "hail rattle",
+    "gust front rush"
+   ],
+   "transitions": {
+    "in": "Cell approaches; first flashes seen far off; delay flash to bang shrinks.",
+    "out": "Rumbles fade to the east; trailing stratiform rain.",
+    "typical_duration_h": [
+     0.2,
+     1,
+     8
+    ]
+   }
+  },
+  {
+   "id": "hail_graupel",
+   "name": "Graupel or small hail",
+   "family": "precipitation",
+   "kind": "event",
+   "applies_to": [
+    "postfrontal_showers",
+    "cutoff_low_showers",
+    "cold_front_rainband",
+    "thunderstorm"
+   ],
+   "days_per_month": [
+    0.3,
+    0.3,
+    0.4,
+    0.2,
+    0.05,
+    0,
+    0,
+    0,
+    0,
+    0.05,
+    0.2,
+    0.3
+   ],
+   "days_per_year": 1.8,
+   "freq_basis": "Estimate. TM-270: small hail sometimes with winter storms; frozen precipitation never more than 0.005 in water at the city station.",
+   "hail": {
+    "type": "graupel (soft, white, opaque) or small hail (translucent)",
+    "d_mm": [
+     2,
+     4,
+     10
+    ],
+    "fall_ms": [
+     2,
+     5,
+     12
+    ],
+    "duration_min": [
+     1,
+     3,
+     10
+    ],
+    "note": "bounces on sand and pier; melts within minutes; white patches on the beach briefly"
+   },
+   "sound": [
+    "rattle on pier, railings, lifeguard tower roof",
+    "pattering hiss on sand",
+    "clicks on water"
+   ],
+   "sky": "Under the darkest cell base; often with sudden cold gust.",
+   "sun": "Hidden.",
+   "surf": "Pocked surface briefly.",
+   "transitions": {
+    "in": "Starts abruptly at the leading edge of a cell.",
+    "out": "Turns to rain.",
+    "typical_duration_h": [
+     0.02,
+     0.05,
+     0.2
+    ]
+   }
+  },
+  {
+   "id": "waterspout",
+   "name": "Waterspout offshore",
+   "family": "convective",
+   "kind": "event",
+   "applies_to": [
+    "postfrontal_showers",
+    "cutoff_low_showers",
+    "cold_front_rainband"
+   ],
+   "days_per_month": [
+    0.05,
+    0.05,
+    0.05,
+    0.02,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0.02,
+    0.03,
+    0.05
+   ],
+   "days_per_year": 0.27,
+   "freq_basis": "Unverified estimate. No climatology found. Reports exist off Del Mar (17 Dec 2014), Carlsbad (Jan 2016) and one came ashore near Black's Beach (10News, 2016, date unverified). NWS San Diego issues waterspout Special Marine Warnings.",
+   "geometry": {
+    "funnel_diameter_m": [
+     3,
+     20,
+     60
+    ],
+    "height_m": "cloud base to sea, 500-1200",
+    "spray_ring_diameter_m": [
+     20,
+     60,
+     150
+    ],
+    "life_min": [
+     2,
+     8,
+     20
+    ],
+    "translation_ms": [
+     5,
+     10,
+     15
+    ]
+   },
+   "sky": "Thin rope or cone from a dark cumulus congestus base; spray vortex (cascade) at the sea surface.",
+   "sun": "Often backlit by afternoon sun from the W.",
+   "surf": "Local spray ring; no effect at the beach unless it comes ashore.",
+   "sound": [
+    "none at distance; roar if within ~1 km (estimate)"
+   ],
+   "transitions": {
+    "in": "Dark spot on the sea, then spray ring, then funnel builds down from cloud.",
+    "out": "Rope stage, kinks and dissipates.",
+    "typical_duration_h": [
+     0.03,
+     0.15,
+     0.3
+    ]
+   }
+  },
+  {
+   "id": "marine_haze",
+   "name": "Marine and urban haze",
+   "family": "aerosol",
+   "applies_to": [
+    "clear_sea_breeze",
+    "broken_marine_burnoff",
+    "monsoon_convection"
+   ],
+   "days_per_month": [
+    3,
+    3,
+    4,
+    5,
+    6,
+    8,
+    10,
+    10,
+    9,
+    6,
+    3,
+    3
+   ],
+   "days_per_year": 70,
+   "freq_basis": "Estimate from AERONET La_Jolla monthly p90 AOD and TM-270 haze statements.",
+   "aerosol": {
+    "aod500": [
+     0.15,
+     0.22,
+     0.35
+    ],
+    "angstrom": [
+     0.8,
+     1.1,
+     1.4
+    ],
+    "type": "sulfate+sea salt, humidified",
+    "mixed_layer_top_m": [
+     300,
+     500,
+     800
+    ],
+    "note": "aerosol grows with RH above ~70 percent (hygroscopic growth), so haze thickens toward the cloud base"
+   },
+   "visibility_m": [
+    5000,
+    10000,
+    20000
+   ],
+   "sky": "Whitish-blue, horizon milky, islands hidden. Distant headlands (Point La Jolla) fade.",
+   "sun": "Sun yellow-white, softened near horizon, sets pink-orange into the haze.",
+   "surf": "Normal.",
+   "sound": [
+    "as base state"
+   ],
+   "transitions": {
+    "in": "Builds over 1-3 days under a stable high.",
+    "out": "Swept out by a front or Santa Ana.",
+    "typical_duration_h": [
+     24,
+     72,
+     168
+    ]
+   },
+   "kind": "overlay"
+  },
+  {
+   "id": "sea_spray_aerosol",
+   "name": "Surf-zone sea spray plume",
+   "family": "aerosol",
+   "applies_to": [
+    "all states"
+   ],
+   "days_per_month": null,
+   "days_per_year": null,
+   "freq_basis": "Always present; strength scales with breaking wave height and wind. Whitecap fraction W = 3.84e-6 * U10^3.41 (Monahan & O'Muircheartaigh 1980).",
+   "aerosol": {
+    "type": "sea salt, coarse (0.5-10 um dry) + jet/film drops",
+    "plume_height_m": [
+     5,
+     20,
+     60
+    ],
+    "extinction_km": [
+     0.05,
+     0.3,
+     2
+    ],
+    "note": "Bright milky band along the beach looking along the shore at low sun; stronger with big surf and onshore wind. Offshore wind blows it seaward from crests."
+   },
+   "sky": "Glowing haze band along the shore, strongest looking toward the sun.",
+   "sun": "Forward scattering halo around low sun.",
+   "surf": "Spray off crests (spindrift) when wind > 8 m/s.",
+   "sound": [
+    "part of surf noise"
+   ],
+   "transitions": {
+    "in": "Continuous",
+    "out": "Continuous",
+    "typical_duration_h": null
+   },
+   "kind": "overlay"
+  },
+  {
+   "id": "rainbow",
+   "name": "Rainbow",
+   "family": "optics",
+   "kind": "event",
+   "applies_to": [
+    "postfrontal_showers",
+    "cutoff_low_showers",
+    "cold_front_rainband (trailing edge)",
+    "monsoon_convection"
+   ],
+   "days_per_month": [
+    1,
+    1,
+    1,
+    0.5,
+    0.2,
+    0,
+    0,
+    0.1,
+    0.1,
+    0.3,
+    0.7,
+    1
+   ],
+   "days_per_year": 6,
+   "freq_basis": "Estimate. Needs sun below 42 deg elevation, rain opposite the sun, clear gap toward the sun.",
+   "optics": {
+    "primary_deg": 42,
+    "secondary_deg": 51,
+    "alexander_band": true,
+    "supernumeraries": "with small uniform drops (drizzle-like, < 0.5 mm)",
+    "drop_size_effect": "large drops: vivid, narrow; small drops: pale, wide; fogbow for < 0.05 mm"
+   },
+   "sky": "Arc over the sea in the morning (sun in the E), over land and the bluffs in the late afternoon.",
+   "sun": "Behind the viewer.",
+   "surf": "-",
+   "sound": [
+    "-"
+   ],
+   "transitions": {
+    "in": "Appears when a shower edge passes opposite the sun.",
+    "out": "Fades as rain moves away or cloud covers the sun.",
+    "typical_duration_h": [
+     0.05,
+     0.2,
+     0.5
+    ]
+   }
+  }
+ ]
+}

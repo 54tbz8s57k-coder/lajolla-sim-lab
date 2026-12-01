@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sand MPM</title>
+<style>
+  :root { --panel: rgba(18, 16, 14, 0.72); --ink: #f3ece2; --mute: #b9ad9c; --acc: #e8b46a; }
+  html, body { margin: 0; height: 100%; background: #0d0c0b; color: var(--ink); font: 13px/1.35 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  #panel { position: fixed; left: 10px; top: 10px; width: 300px; max-width: calc(100vw - 20px); background: var(--panel); border-radius: 10px; padding: 10px 12px; backdrop-filter: blur(6px); box-sizing: border-box; }
+  #panel.folded .body { display: none; }
+  #panel h1 { font-size: 14px; margin: 0 0 6px; display: flex; justify-content: space-between; align-items: center; }
+  #fold { background: none; border: 0; color: var(--mute); font-size: 16px; cursor: pointer; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 5px 0; flex-wrap: wrap; }
+  .row label { color: var(--mute); min-width: 62px; }
+  select, button { background: #2a2622; color: var(--ink); border: 1px solid #4a433b; border-radius: 6px; padding: 4px 7px; font: inherit; }
+  button:hover { border-color: var(--acc); }
+  input[type=range] { flex: 1; min-width: 90px; accent-color: var(--acc); }
+  #scene { flex: 1; }
+  #hud { margin: 8px 0 0; white-space: pre-wrap; font: 11px/1.35 ui-monospace, Consolas, monospace; color: #e9e2d6; }
+  #lab { white-space: pre-wrap; font: 11px/1.35 ui-monospace, Consolas, monospace; color: #ffd48a; margin-top: 4px; }
+  #hint { color: var(--mute); font-size: 11px; margin-top: 4px; }
+  #err { display: none; position: fixed; right: 10px; bottom: 10px; max-width: 60vw; background: rgba(120, 10, 10, 0.85); color: #fff; padding: 8px; border-radius: 8px; white-space: pre-wrap; font: 11px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>Sand · MLS-MPM <button id="fold" title="fold">≡</button></h1>
+  <div class="body">
+    <div class="row"><select id="scene"></select></div>
+    <div class="row"><label>grid</label>
+      <select id="res">
+        <option value="64">64 (phone)</option><option value="96">96</option><option value="128">128</option><option value="160">160</option>
+      </select>
+      <label style="min-width:0">E</label>
+      <select id="stiff"><option value="350000">3.5e5 Pa (paper)</option><option value="100000">1e5 Pa (fast)</option></select>
+    </div>
+    <div class="row"><button id="wetbtn">Wet</button><button id="drybtn">Dry it</button>
+      <label style="min-width:0"><input type="checkbox" id="autodry" checked> auto-dry castle</label></div>
+    <div class="row"><label>friction φ</label><input id="phi" type="range" min="20" max="45" step="1" value="33"><span id="phiv"></span></div>
+    <div class="row"><label>cohesion</label><input id="coh" type="range" min="0" max="3" step="0.1" value="1"><span id="cohv"></span></div>
+    <div class="row" id="loadrow"><label>foot load</label><input id="load" type="range" min="100" max="900" step="25" value="650"><span id="loadv"></span></div>
+    <div class="row"><button id="pause">Pause</button><button id="step">Step</button><button id="reset">Reset</button>
+      <button id="labbtn">Run lab test</button><button id="mode">Touch: interact</button></div>
+    <div class="row"><label style="min-width:0"><input type="checkbox" id="ring" checked> show Lube runout ring</label></div>
+    <div id="hint"></div>
+    <div id="hud"></div>
+    <div id="lab"></div>
+  </div>
+</div>
+<div id="err"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water1 Wave Preview</title>
+<style>:root{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head>
+<body>
+<style>
+:root {
+  --bg: #17161d;
+  --panel: rgba(20, 19, 27, 0.72);
+  --panel-line: rgba(255, 226, 190, 0.16);
+  --ink: #f1e6d8;
+  --ink-dim: #bfb2a3;
+  --accent: #f0b67a;
+  --btn: rgba(255, 236, 214, 0.10);
+  --btn-hover: rgba(255, 236, 214, 0.20);
+}
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); height: 100%; overflow: hidden; }
+#w1 { position: fixed; inset: 0; background: var(--bg); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#view { position: absolute; inset: 0; touch-action: none; }
+#view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.cap { position: absolute; top: 10px; left: 16px; right: 16px; max-width: 560px; padding: 8px 10px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--panel-line); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.cap h1 { font-size: 13px; font-weight: 600; margin: 0 0 2px; color: var(--ink); }
+.cap p { margin: 0; font-size: 11.5px; color: var(--ink-dim); }
+.cap details { margin-top: 4px; font-size: 11.5px; color: var(--ink-dim); }
+.cap summary { cursor: pointer; color: var(--accent); }
+.cap ul { margin: 4px 0 0 0; padding-left: 16px; }
+.credit { color: var(--ink); }
+#status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 14px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--panel-line); max-width: calc(100% - 64px); text-align: center; }
+.bar { position: absolute; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap;
+  align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--panel-line);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.bar button { appearance: none; border: 1px solid var(--panel-line); background: var(--btn); color: var(--ink); border-radius: 7px;
+  padding: 7px 11px; font: inherit; min-height: 34px; cursor: pointer; }
+.bar button:hover { background: var(--btn-hover); }
+.bar button:focus-visible, #scrub:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#play { min-width: 64px; }
+#scrub { flex: 1 1 160px; min-width: 120px; accent-color: var(--accent); height: 28px; }
+#tlabel { font-variant-numeric: tabular-nums; color: var(--ink-dim); min-width: 92px; text-align: right; font-size: 12px; }
+.grp { display: flex; gap: 6px; }
+@media (max-width: 520px) {
+  .cap { top: 8px; padding: 6px 8px; }
+  .cap h1 { font-size: 12px; }
+  #tlabel { min-width: 0; }
+  .bar { gap: 6px; }
+}
+</style>
+
+<div id="w1">
+  <div id="view" aria-label="3D view of the simulated waves; drag to orbit, pinch or scroll to zoom"></div>
+  <div class="cap">
+    <h1>SWASH simulation of La Jolla Shores beside Scripps Pier (85.9 s loop, 1:1 scale)</h1>
+    <p>Browser preview of the wave model, not the Unreal look.</p>
+    <p class="credit">Wave boundary data: CDIP / Scripps Institution of Oceanography</p>
+    <details>
+      <summary>About this preview</summary>
+      <ul id="about">
+        <li>Run P5f, render crop x -482 to -16, rows 529 to 829 (1 m model grid), shown here at <span id="a-dx">3</span> m and <span id="a-fps">5</span> frames/s with smooth interpolation.</li>
+        <li>Water level stored in 8 bits over <span id="a-eta">its real range</span>. Heights are 1:1, not exaggerated.</li>
+        <li>Display only: foam fades over about 1.5 s after breaking, the wet-sand sheen fades over about 6 s, small surface ripples add sun glitter.</li>
+        <li>Outside the simulated crop: flat still water and sand extended from the crop edges (display only). Pier deck height is an estimate.</li>
+      </ul>
+    </details>
+  </div>
+  <div id="status" role="status">Loading wave data...</div>
+  <div class="bar">
+    <button id="play" type="button" aria-label="Pause">Pause</button>
+    <input id="scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Time in the 85.9 second loop">
+    <span id="tlabel">0.0 / 85.9 s</span>
+    <div class="grp">
+      <button id="speed" type="button" aria-label="Playback speed">1x</button>
+      <button id="vBeach" type="button">Beach</button>
+      <button id="vTop" type="button">Top</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+// W1-DATA-BEGIN  (pure data helpers, no DOM or WebGL; tested offline in node)
+var W1 = (function () {
+  'use strict';
+  var DRY = 0.15;   // m: a sand vertex's water surface is parked this far under the bed (hidden; depth 0)
+  function unpack(man, atlases) {
+    var W = man.grid.W, H = man.grid.H, N = man.frames.count, WH = W * H;
+    var per = man.frames.per_atlas, cols = man.frames.tile_cols;
+    var E = new Uint8Array(N * WH), F = new Uint8Array(N * WH), S = new Uint8Array(N * WH);
+    for (var f = 0; f < N; f++) {
+      var a = atlases[(f / per) | 0], l = f % per, tx = l % cols, ty = (l / cols) | 0, d = a.d;
+      for (var j = 0; j < H; j++) {
+        var p = ((ty * H + j) * a.w + tx * W) * 4, q = f * WH + j * W;
+        for (var i = 0; i < W; i++, p += 4, q++) { E[q] = d[p]; F[q] = d[p + 1]; S[q] = d[p + 2]; }
+      }
+    }
+    return { W: W, H: H, N: N, WH: WH, E: E, F: F, S: S };
+  }
+  function decodeBed(man, img) {
+    var WH = man.grid.W * man.grid.H, lo = man.bed.min, span = man.bed.max - man.bed.min;
+    var z = new Float32Array(WH), damp = new Float32Array(WH), d = img.d;
+    for (var k = 0; k < WH; k++) {
+      z[k] = lo + (d[4 * k] * 256 + d[4 * k + 1]) / 65535 * span;
+      damp[k] = d[4 * k + 2] > 127 ? 1 : 0;
+    }
+    return { z: z, damp: damp };
+  }
+  // Fills water surface z, depth, foam and sheen for loop time t (s), linear between the two nearest frames.
+  function sample(ds, man, bedZ, t, outZ, outDepth, outFoam, outSheen) {
+    var N = ds.N, dt = man.frames.dt_s, loop = N * dt;
+    t = ((t % loop) + loop) % loop;
+    var x = t / dt, f0 = Math.floor(x), u = x - f0;
+    f0 = f0 % N;
+    var f1 = (f0 + 1) % N, o0 = f0 * ds.WH, o1 = f1 * ds.WH;
+    var emin = man.eta.min, st = man.eta.step_m, E = ds.E, F = ds.F, S = ds.S;
+    for (var k = 0; k < ds.WH; k++) {
+      var c0 = E[o0 + k], c1 = E[o1 + k], b = bedZ[k];
+      var z0 = c0 ? emin + (c0 - 1) * st : b - DRY;
+      var z1 = c1 ? emin + (c1 - 1) * st : b - DRY;
+      var z = z0 + (z1 - z0) * u, dep = z - b;
+      outZ[k] = z;
+      outDepth[k] = dep > 0 ? dep : 0;
+      outFoam[k] = (F[o0 + k] + (F[o1 + k] - F[o0 + k]) * u) / 255;
+      outSheen[k] = (S[o0 + k] + (S[o1 + k] - S[o0 + k]) * u) / 255;
+    }
+    return { f0: f0, f1: f1, u: u, t: t };
+  }
+  return { DRY: DRY, unpack: unpack, decodeBed: decodeBed, sample: sample };
+})();
+if (typeof module !== 'undefined') { module.exports = W1; }
+// W1-DATA-END
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var statusEl = document.getElementById('status');
+  function setStatus(msg) { statusEl.textContent = msg; statusEl.style.display = msg ? 'block' : 'none'; }
+  if (typeof THREE === 'undefined') { setStatus('Could not load the 3D library (three.js r128).'); return; }
+
+  var SAFE_NAME = /^[A-Za-z0-9_.-]+\.png$/;
+  var PIER_ROW = 679;                       // pier centre row; world Z = -(row - 679), north = -Z, X = model x (east)
+  var SUN_AZ = 247.5, SUN_EL = 6.0;         // low sun from the west-south-west (degrees, display setting)
+
+  function fetchOk(url) {
+    return fetch(url).then(function (r) { if (!r.ok) { throw new Error(url + ': HTTP ' + r.status); } return r; });
+  }
+  function decodePng(url) {
+    return fetchOk(url).then(function (r) { return r.blob(); }).then(function (blob) {
+      var viaBitmap = (typeof createImageBitmap === 'function')
+        ? createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(function () { return null; })
+        : Promise.resolve(null);
+      return viaBitmap.then(function (bmp) {
+        if (bmp) { return bmp; }
+        return new Promise(function (res, rej) {
+          var im = new Image(), u = URL.createObjectURL(blob);
+          im.onload = function () { URL.revokeObjectURL(u); res(im); };
+          im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('could not decode ' + url)); };
+          im.src = u;
+        });
+      });
+    }).then(function (src) {
+      var w = src.width, h = src.height, cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      var cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(src, 0, 0);
+      var d = cx.getImageData(0, 0, w, h).data;
+      if (src.close) { src.close(); }
+      cv.width = 1; cv.height = 1;
+      return { w: w, h: h, d: d };
+    });
+  }
+
+  var man, ds, bed;
+  fetchOk('manifest.json').then(function (r) { return r.json(); }).then(function (m) {
+    man = m;
+    var names = man.frames.atlases.slice();
+    names.forEach(function (n) { if (!SAFE_NAME.test(n)) { throw new Error('bad atlas name in manifest'); } });
+    var done = 0, total = names.length + 1;
+    function tick(x) { done++; setStatus('Loading wave data... ' + done + ' / ' + total); return x; }
+    return Promise.all([decodePng('bed.png').then(tick)].concat(names.map(function (n) { return decodePng(n).then(tick); })));
+  }).then(function (imgs) {
+    setStatus('Unpacking ' + man.frames.count + ' frames...');
+    bed = W1.decodeBed(man, imgs[0]);
+    ds = W1.unpack(man, imgs.slice(1));
+    start();
+  }).catch(function (e) {
+    setStatus('Could not load the wave data: ' + (e && e.message ? e.message : e));
+  });
+
+  // ------------------------------------------------------------------ GLSL shared by sky, water and sand
+  var GLSL_COMMON = [
+    'uniform vec3 uSun;',
+    'uniform float uTime;',
+    'vec3 skyCol(vec3 d) {',
+    '  float y = d.y;',
+    '  float h = clamp(y, 0.0, 1.0);',
+    '  vec3 hor = vec3(0.93, 0.72, 0.50);',
+    '  vec3 low = vec3(0.68, 0.61, 0.56);',
+    '  vec3 zen = vec3(0.26, 0.32, 0.42);',
+    '  vec3 c = mix(hor, low, smoothstep(0.0, 0.10, h));',
+    '  c = mix(c, zen, smoothstep(0.08, 0.60, h));',
+    '  vec3 dh = normalize(vec3(d.x, max(y, 0.0), d.z) + vec3(1e-5));',
+    '  float cs = max(dot(dh, uSun), 0.0);',
+    '  vec2 a1 = normalize(d.xz + vec2(1e-5));',
+    '  vec2 a2 = normalize(uSun.xz);',
+    '  float az = max(dot(a1, a2), 0.0);',
+    '  c += vec3(0.16, 0.08, 0.01) * az * az * az * (1.0 - smoothstep(0.0, 0.25, h));',
+    '  c += vec3(1.0, 0.70, 0.40) * 0.30 * pow(cs, 6.0);',
+    '  c += vec3(1.0, 0.82, 0.58) * 0.55 * pow(cs, 60.0);',
+    '  c += vec3(1.0, 0.93, 0.80) * 1.20 * pow(cs, 1200.0);',
+    '  c += vec3(1.0, 0.97, 0.92) * 4.00 * smoothstep(0.99996, 0.99999, cs);',
+    '  if (y < 0.0) { c = mix(c, hor * 0.8, clamp(-y * 8.0, 0.0, 1.0)); }',
+    '  return c;',
+    '}',
+    'float hash12(vec2 p) {',
+    '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
+    '  p3 += dot(p3, p3.yzx + 33.33);',
+    '  return fract((p3.x + p3.y) * p3.z);',
+    '}',
+    'float vnoise(vec2 p) {',
+    '  vec2 i = floor(p), f = fract(p);',
+    '  vec2 u = f * f * (3.0 - 2.0 * f);',
+    '  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),',
+    '             mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);',
+    '}',
+    'vec3 applyFog(vec3 col, vec3 wp) {',
+    '  vec3 dv = wp - cameraPosition;',
+    '  float dist = length(dv);',
+    '  vec3 dir = dv / max(dist, 1e-3);',
+    '  float f = 1.0 - exp(-dist / 2200.0);',
+    '  vec3 fc = skyCol(normalize(vec3(dir.x, max(dir.y, 0.0) * 0.3 + 0.01, dir.z)));',
+    '  return mix(col, fc, f);',
+    '}'
+  ].join('\n');
+
+  var SKY_VS = [
+    'varying vec3 vDir;',
+    'void main() {',
+    '  vDir = position;',
+    '  vec4 w = modelMatrix * vec4(position, 1.0);',
+    '  gl_Position = projectionMatrix * viewMatrix * w;',
+    '}'
+  ].join('\n');
+  var SKY_FS = GLSL_COMMON + '\n' + [
+    'varying vec3 vDir;',
+    'void main() { gl_FragColor = vec4(skyCol(normalize(vDir)), 1.0); }'
+  ].join('\n');
+
+  var WATER_VS = [
+    'attribute float aDepth;',
+    'attribute float aFoam;',
+    'varying vec3 vW;',
+    'varying vec3 vN;',
+    'varying float vD;',
+    'varying float vF;',
+    'void main() {',
+    '  vec4 w = modelMatrix * vec4(position, 1.0);',
+    '  vW = w.xyz;',
+    '  vN = normalize((modelMatrix * vec4(normal, 0.0)).xyz);',
+    '  vD = aDepth;',
+    '  vF = aFoam;',
+    '  gl_Position = projectionMatrix * viewMatrix * w;',
+    '}'
+  ].join('\n');
+  var WATER_FS = GLSL_COMMON + '\n' + [
+    'uniform float uOpaque;',
+    'varying vec3 vW;',
+    'varying vec3 vN;',
+    'varying float vD;',
+    'varying float vF;',
+    'vec2 ripple(vec2 p, float t) {',            // display-only micro slopes for sun glitter
+    '  vec2 g = vec2(0.0);',
+    '  g += vec2(0.80, 0.60) * cos(dot(p, vec2(0.80, 0.60)) * 1.9 + t * 2.6) * 0.50;',
+    '  g += vec2(-0.50, 0.86) * cos(dot(p, vec2(-0.50, 0.86)) * 2.7 + t * 3.1) * 0.35;',
+    '  g += vec2(0.95, -0.30) * cos(dot(p, vec2(0.95, -0.30)) * 4.3 + t * 3.9) * 0.25;',
+    '  g += vec2(0.20, 0.98) * cos(dot(p, vec2(0.20, 0.98)) * 6.1 + t * 4.6) * 0.18;',
+    '  return g;',
+    '}',
+    'void main() {',
+    '  if (uOpaque < 0.5 && vD < 0.004) { discard; }',
+    '  vec3 V = normalize(cameraPosition - vW);',
+    '  float dist = length(cameraPosition - vW);',
+    '  vec3 N = normalize(vN);',
+    '  vec2 g = ripple(vW.xz, uTime) * (0.03 + 0.09 * (1.0 - smoothstep(150.0, 2500.0, dist)));',
+    '  N = normalize(N + vec3(g.x, 0.0, g.y));',
+    '  float h = vD;',
+    '  vec3 shal = vec3(0.30, 0.46, 0.39);',
+    '  vec3 mid = vec3(0.07, 0.27, 0.27);',
+    '  vec3 deep = vec3(0.025, 0.13, 0.15);',
+    '  vec3 body = mix(shal, mid, smoothstep(0.05, 1.5, h));',
+    '  body = mix(body, deep, smoothstep(1.5, 8.0, h));',
+    '  body *= vec3(1.0, 0.87, 0.74) * 0.85;',
+    '  float ndv = max(dot(N, V), 0.0);',
+    '  float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);',
+    '  vec3 R = reflect(-V, N);',
+    '  R.y = abs(R.y);',
+    '  vec3 col = mix(body, skyCol(R), fres * 0.9);',
+    '  col += vec3(1.0, 0.85, 0.62) * pow(max(dot(R, uSun), 0.0), 350.0) * 1.2;',
+    '  float fn = vnoise(vW.xz * 0.45 + vec2(uTime * 0.15, 0.0)) * 0.6 + vnoise(vW.xz * 1.3) * 0.4;',
+    '  float fm = smoothstep(0.10, 0.75, vF * (0.6 + 0.8 * fn));',
+    '  float sunF = 0.55 + 0.45 * clamp(dot(N, uSun) * 4.0 + 0.4, 0.0, 1.0);',
+    '  col = mix(col, vec3(0.92, 0.84, 0.75) * sunF, fm);',
+    '  float a = mix(0.18, 0.96, smoothstep(0.0, 2.2, h));',
+    '  a = max(a, fres * 0.9);',
+    '  a = max(a, fm);',
+    '  if (uOpaque > 0.5) { a = 1.0; }',
+    '  gl_FragColor = vec4(applyFog(col, vW), a);',
+    '}'
+  ].join('\n');
+
+  var SAND_VS = [
+    'attribute float aWet;',
+    'attribute float aDamp;',
+    'varying vec3 vW;',
+    'varying vec3 vN;',
+    'varying float vWet;',
+    'varying float vDamp;',
+    'void main() {',
+    '  vec4 w = modelMatrix * vec4(position, 1.0);',
+    '  vW = w.xyz;',
+    '  vN = normalize((modelMatrix * vec4(normal, 0.0)).xyz);',
+    '  vWet = aWet;',
+    '  vDamp = aDamp;',
+    '  gl_Position = projectionMatrix * viewMatrix * w;',
+    '}'
+  ].join('\n');
+  var SAND_FS = GLSL_COMMON + '\n' + [
+    'varying vec3 vW;',
+    'varying vec3 vN;',
+    'varying float vWet;',
+    'varying float vDamp;',
+    'void main() {',
+    '  vec3 N = normalize(vN);',
+    '  vec3 V = normalize(cameraPosition - vW);',
+    '  float gn = vnoise(vW.xz * 2.1) * 0.5 + vnoise(vW.xz * 7.3) * 0.3 + vnoise(vW.xz * 0.37) * 0.2;',
+    '  float w = clamp(vWet, 0.0, 1.0);',
+    '  float damp = clamp(vDamp, 0.0, 1.0) * 0.6;',
+    '  vec3 alb = mix(vec3(0.70, 0.57, 0.42), vec3(0.33, 0.26, 0.19), max(w, damp));',
+    '  alb = mix(alb, vec3(0.20, 0.22, 0.17), (1.0 - smoothstep(-3.0, -0.2, vW.y)) * 0.6);',
+    '  alb *= 0.9 + 0.2 * gn;',
+    '  float diff = max(dot(N, uSun), 0.0);',
+    '  vec3 col = alb * (vec3(0.34, 0.36, 0.42) + vec3(1.0, 0.70, 0.45) * 2.4 * diff);',
+    '  vec3 Ns = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.5));',
+    '  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(Ns, V), 0.0), 5.0);',
+    '  vec3 R = reflect(-V, Ns);',
+    '  col = mix(col, skyCol(vec3(R.x, abs(R.y), R.z)), fres * w * 0.85);',
+    '  col += vec3(1.0, 0.85, 0.62) * pow(max(dot(R, uSun), 0.0), 220.0) * w * 2.0;',
+    '  gl_FragColor = vec4(applyFog(col, vW), 1.0);',
+    '}'
+  ].join('\n');
+
+  // ------------------------------------------------------------------ scene
+  function start() {
+    var W = man.grid.W, H = man.grid.H, dx = man.grid.dx_m, WH = W * H;
+    var X0 = man.grid.x0 + 0.5, ROW0 = man.grid.row0 + 0.5;          // cell centres (the run's depth points)
+    function gx(i) { return X0 + dx * i; }
+    function gz(j) { return -(ROW0 + dx * j - PIER_ROW); }
+    var ZS = gz(0), ZN = gz(H - 1), XE = gx(W - 1);
+    document.getElementById('a-dx').textContent = String(dx);
+    document.getElementById('a-fps').textContent = man.frames.fps.toFixed(1);
+    document.getElementById('a-eta').textContent = man.eta.min.toFixed(2) + ' to ' + man.eta.max.toFixed(2) +
+      ' m (steps of ' + (man.eta.step_m * 100).toFixed(1) + ' cm; 0 = still water)';
+
+    function bedAt(X, Z) {                 // bilinear bed z (m) at world X, Z, clamped to the crop
+      var fi = Math.min(Math.max((X - X0) / dx, 0), W - 1.001), fj = Math.min(Math.max(((PIER_ROW - Z) - ROW0) / dx, 0), H - 1.001);
+      var i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, b = bed.z;
+      var a0 = b[j * W + i] * (1 - u) + b[j * W + i + 1] * u, a1 = b[(j + 1) * W + i] * (1 - u) + b[(j + 1) * W + i + 1] * u;
+      return a0 * (1 - v) + a1 * v;
+    }
+
+    var renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (e) { setStatus('WebGL is not available in this browser.'); return; }
+    var view = document.getElementById('view');
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x17161d, 1);
+    view.appendChild(renderer.domElement);
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(55, 1, 1.0, 30000);
+    var controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.screenSpacePanning = true;
+    controls.minDistance = 1;
+    controls.maxDistance = 4000;
+    controls.maxPolarAngle = Math.PI * 0.497;
+
+    var az = SUN_AZ * Math.PI / 180, el = SUN_EL * Math.PI / 180;
+    var sun = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+    var U = { uSun: { value: sun }, uTime: { value: 0 } };
+
+    // sky dome (follows the camera)
+    var sky = new THREE.Mesh(new THREE.SphereGeometry(15000, 48, 24),
+      new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false }));
+    sky.frustumCulled = false;
+    sky.renderOrder = -10;
+    scene.add(sky);
+
+    // grid index for W x H (two CCW triangles per quad, faces up)
+    function gridIndex(w, h, keep) {
+      var idx = [];
+      for (var j = 0; j < h - 1; j++) {
+        for (var i = 0; i < w - 1; i++) {
+          if (keep && !keep(i, j)) { continue; }
+          var a = j * w + i, b = a + 1, c = a + w, d = c + 1;
+          idx.push(a, b, c, b, d, c);
+        }
+      }
+      return idx;
+    }
+    function gridNormals(hgt, w, h, xs, zs, nrm, valid) {   // central differences; invalid neighbours use the centre
+      for (var j = 0; j < h; j++) {
+        var jm = j > 0 ? j - 1 : j, jp = j < h - 1 ? j + 1 : j;
+        for (var i = 0; i < w; i++) {
+          var k = j * w + i, im = i > 0 ? i - 1 : i, ip = i < w - 1 ? i + 1 : i, hc = hgt[k];
+          var kl = j * w + im, kr = j * w + ip, kd = jm * w + i, ku = jp * w + i;
+          var hl = (!valid || valid[kl] > 0) ? hgt[kl] : hc, hr = (!valid || valid[kr] > 0) ? hgt[kr] : hc;
+          var hd = (!valid || valid[kd] > 0) ? hgt[kd] : hc, hu = (!valid || valid[ku] > 0) ? hgt[ku] : hc;
+          var sx = (hr - hl) / ((xs[ip] - xs[im]) || 1), sz = (hu - hd) / ((zs[jp] - zs[jm]) || 1);
+          var nx = -sx, ny = 1, nz = -sz, L = Math.sqrt(nx * nx + 1 + nz * nz);
+          nrm[3 * k] = nx / L; nrm[3 * k + 1] = ny / L; nrm[3 * k + 2] = nz / L;
+        }
+      }
+    }
+    var xsC = new Float32Array(W), zsC = new Float32Array(H);
+    for (var i0 = 0; i0 < W; i0++) { xsC[i0] = gx(i0); }
+    for (var j0 = 0; j0 < H; j0++) { zsC[j0] = gz(j0); }
+
+    // ---- sand inside the crop (dynamic sheen)
+    var sandMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SAND_VS, fragmentShader: SAND_FS });
+    var sandGeo = new THREE.BufferGeometry();
+    var sPos = new Float32Array(3 * WH), sNrm = new Float32Array(3 * WH), sWet = new Float32Array(WH);
+    for (var k = 0; k < WH; k++) {
+      var ii = k % W, jj = (k / W) | 0;
+      sPos[3 * k] = xsC[ii]; sPos[3 * k + 1] = bed.z[k]; sPos[3 * k + 2] = zsC[jj];
+    }
+    gridNormals(bed.z, W, H, xsC, zsC, sNrm, null);
+    sandGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+    sandGeo.setAttribute('normal', new THREE.BufferAttribute(sNrm, 3));
+    var sWetAttr = new THREE.BufferAttribute(sWet, 1);
+    sWetAttr.setUsage(THREE.DynamicDrawUsage);
+    sandGeo.setAttribute('aWet', sWetAttr);
+    sandGeo.setAttribute('aDamp', new THREE.BufferAttribute(bed.damp, 1));
+    sandGeo.setIndex(gridIndex(W, H));
+    scene.add(new THREE.Mesh(sandGeo, sandMat));
+
+    // ---- display-only filler: sand extruded from the crop edges (north, south, east), static
+    (function () {
+      var ext = [3, 6, 9, 15, 24, 40, 70, 120, 200, 350, 600, 1000, 2000];
+      var xs = [], zs = [], ci = [], cj = [];
+      for (var i = 0; i < W; i++) { xs.push(gx(i)); ci.push(i); }
+      for (var e = 0; e < 8; e++) { xs.push(XE + [3, 6, 10, 15, 22, 30, 45, 70][e]); ci.push(W - 1); }
+      for (var a = ext.length - 1; a >= 0; a--) { zs.push(ZS + ext[a]); cj.push(0); }
+      for (var j = 0; j < H; j++) { zs.push(gz(j)); cj.push(j); }
+      for (var b = 0; b < ext.length; b++) { zs.push(ZN - ext[b]); cj.push(H - 1); }
+      var w = xs.length, h = zs.length, n = w * h, J0 = ext.length;
+      var pos = new Float32Array(3 * n), hg = new Float32Array(n), nrm = new Float32Array(3 * n), damp = new Float32Array(n);
+      for (var jj = 0; jj < h; jj++) {
+        for (var ii = 0; ii < w; ii++) {
+          var q = jj * w + ii, src = cj[jj] * W + ci[ii];
+          hg[q] = bed.z[src]; damp[q] = bed.damp[src];
+          pos[3 * q] = xs[ii]; pos[3 * q + 1] = hg[q]; pos[3 * q + 2] = zs[jj];
+        }
+      }
+      gridNormals(hg, w, h, xs, zs, nrm, null);
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      g.setAttribute('aWet', new THREE.BufferAttribute(new Float32Array(n), 1));
+      g.setAttribute('aDamp', new THREE.BufferAttribute(damp, 1));
+      g.setIndex(gridIndex(w, h, function (i, j) { return !(i < W - 1 && j >= J0 && j < J0 + H - 1); }));
+      scene.add(new THREE.Mesh(g, sandMat));
+    })();
+
+    // ---- water (dynamic)
+    var waterMat = new THREE.ShaderMaterial({
+      uniforms: { uSun: U.uSun, uTime: U.uTime, uOpaque: { value: 0 } },
+      vertexShader: WATER_VS, fragmentShader: WATER_FS, transparent: true, depthWrite: true
+    });
+    var wGeo = new THREE.BufferGeometry();
+    var wPos = new Float32Array(3 * WH), wNrm = new Float32Array(3 * WH);
+    var wZ = new Float32Array(WH), wDep = new Float32Array(WH), wFoam = new Float32Array(WH), wSheen = new Float32Array(WH);
+    for (var k2 = 0; k2 < WH; k2++) { wPos[3 * k2] = xsC[k2 % W]; wPos[3 * k2 + 2] = zsC[(k2 / W) | 0]; }
+    function dyn(arr, n) { var a = new THREE.BufferAttribute(arr, n); a.setUsage(THREE.DynamicDrawUsage); return a; }
+    var aPos = dyn(wPos, 3), aNrm = dyn(wNrm, 3), aDep = dyn(wDep, 1), aFoam = dyn(wFoam, 1);
+    wGeo.setAttribute('position', aPos);
+    wGeo.setAttribute('normal', aNrm);
+    wGeo.setAttribute('aDepth', aDep);
+    wGeo.setAttribute('aFoam', aFoam);
+    wGeo.setIndex(gridIndex(W, H));
+    var water = new THREE.Mesh(wGeo, waterMat);
+    water.frustumCulled = false;
+    water.renderOrder = 2;
+    scene.add(water);
+
+    // ---- display-only still-water plane outside the crop (opaque, 4 rectangles around the crop)
+    (function () {
+      var R = 12000, o = 1.5, y = -0.03, XEAST = XE + 70;
+      var rects = [[-R, X0 + o, -R, R], [X0 - o, XEAST, -R, ZN + o], [X0 - o, XEAST, ZS - o, R]];
+      var pos = [], idx = [], dep = [], foam = [], nrm = [];
+      rects.forEach(function (r) {
+        var b = pos.length / 3;
+        [[r[0], r[2]], [r[1], r[2]], [r[0], r[3]], [r[1], r[3]]].forEach(function (p) {
+          pos.push(p[0], y, p[1]); nrm.push(0, 1, 0); dep.push(20); foam.push(0);
+        });
+        idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      });
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+      g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1));
+      g.setAttribute('aFoam', new THREE.Float32BufferAttribute(foam, 1));
+      g.setIndex(idx);
+      var m = new THREE.ShaderMaterial({ uniforms: { uSun: U.uSun, uTime: U.uTime, uOpaque: { value: 1 } },
+        vertexShader: WATER_VS, fragmentShader: WATER_FS });
+      var mesh = new THREE.Mesh(g, m);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+    })();
+
+    // ---- pier: deck, bent caps, pile rows (from the run's porosity cells), rails
+    (function () {
+      var P = man.pier, top = P.deck_top_z_est, wid = P.deck_width_m, thick = 0.75;
+      var xs = P.pile_x.slice().sort(function (a, b) { return a - b; });
+      var zr = P.pile_rows.map(function (r) { return -(r - PIER_ROW); });
+      var mat = new THREE.MeshLambertMaterial({ color: 0x8d847a });
+      var x1 = xs[0] - 5, x2 = 5;
+      var deck = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, thick, wid), mat);
+      deck.position.set((x1 + x2) / 2, top - thick / 2, 0);
+      scene.add(deck);
+      var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+      var caps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.7, wid - 0.4), mat, xs.length);
+      xs.forEach(function (x, n) { m4.makeTranslation(x, top - thick - 0.35, 0); caps.setMatrixAt(n, m4); });
+      scene.add(caps);
+      var pileGeo = new THREE.CylinderGeometry(0.32, 0.32, 1, 8);
+      pileGeo.translate(0, 0.5, 0);
+      var piles = new THREE.InstancedMesh(pileGeo, mat, xs.length * zr.length), n = 0;
+      xs.forEach(function (x) {
+        zr.forEach(function (z) {
+          var b = bedAt(x, z) - 0.5, len = (top - thick - 0.7) - b;
+          p.set(x, b, z); s.set(1, len, 1); m4.compose(p, q, s); piles.setMatrixAt(n++, m4);
+        });
+      });
+      scene.add(piles);
+      var railMat = new THREE.MeshLambertMaterial({ color: 0x6f6a64 });
+      [-1, 1].forEach(function (sd) {
+        [1.07, 0.55].forEach(function (hh) {
+          var r = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, 0.06, 0.06), railMat);
+          r.position.set((x1 + x2) / 2, top + hh, sd * (wid / 2 - 0.1));
+          scene.add(r);
+        });
+      });
+      var nPost = Math.floor((x2 - x1) / 3);
+      var posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 1.07, 0.07), railMat, nPost * 2), c = 0;
+      for (var k = 0; k < nPost; k++) {
+        [-1, 1].forEach(function (sd) { m4.makeTranslation(x1 + 1.5 + 3 * k, top + 0.535, sd * (wid / 2 - 0.1)); posts.setMatrixAt(c++, m4); });
+      }
+      scene.add(posts);
+    })();
+
+    var sunLight = new THREE.DirectionalLight(0xffc48a, 1.5);
+    sunLight.position.copy(sun).multiplyScalar(1000);
+    scene.add(sunLight);
+    scene.add(new THREE.HemisphereLight(0x9aa4b8, 0x4a3a2c, 0.55));
+    scene.fog = new THREE.FogExp2(0xc9a786, 1 / 2600);
+
+    // ---- views
+    function beachView() {
+      // Raised to ~6 m above the sand and aimed at the surf zone so the breaking lines read (1.7 m eye height hid them).
+      var cx = -30, cz = -45, cy = bedAt(cx, cz) + 6.0;
+      var dir = new THREE.Vector3(-200 - cx, 0.3 - cy, 10 - cz).normalize();
+      camera.position.set(cx, cy, cz);
+      controls.target.set(cx + dir.x * 40, cy + dir.y * 40, cz + dir.z * 40);
+      controls.update();
+    }
+    function topView() {
+      var cxm = (X0 + XE) / 2, aspect = camera.aspect || 1, tanh = Math.tan(camera.fov * Math.PI / 360);
+      var d = Math.max(((XE - X0) / 2 + 30) / (tanh * aspect), ((ZS - ZN) / 2 + 30) / tanh);
+      camera.position.set(cxm, d, 0.01);
+      controls.target.set(cxm, 0, 0);
+      controls.update();
+    }
+    document.getElementById('vBeach').addEventListener('click', beachView);
+    document.getElementById('vTop').addEventListener('click', topView);
+
+    function resize() {
+      var w = view.clientWidth || window.innerWidth, h = view.clientHeight || window.innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+    beachView();
+
+    // ---- time controls
+    var LOOP = man.frames.count * man.frames.dt_s, t = 0, playing = true, scrubbing = false;
+    var speeds = [1, 0.5, 0.25, 2], si = 0;
+    var playBtn = document.getElementById('play'), scrub = document.getElementById('scrub'), tlabel = document.getElementById('tlabel');
+    var speedBtn = document.getElementById('speed');
+    function setPlaying(v) { playing = v; playBtn.textContent = v ? 'Pause' : 'Play'; playBtn.setAttribute('aria-label', v ? 'Pause' : 'Play'); }
+    playBtn.addEventListener('click', function () { setPlaying(!playing); });
+    speedBtn.addEventListener('click', function () { si = (si + 1) % speeds.length; speedBtn.textContent = speeds[si] + 'x'; });
+    scrub.addEventListener('input', function () { t = scrub.value / 1000 * LOOP; });
+    scrub.addEventListener('pointerdown', function () { scrubbing = true; });
+    window.addEventListener('pointerup', function () { scrubbing = false; });
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); setPlaying(!playing); }
+    });
+
+    function updateWater() {
+      W1.sample(ds, man, bed.z, t, wZ, wDep, wFoam, wSheen);
+      for (var k = 0; k < WH; k++) { wPos[3 * k + 1] = wZ[k]; sWet[k] = wSheen[k]; }
+      gridNormals(wZ, W, H, xsC, zsC, wNrm, wDep);
+      aPos.needsUpdate = true; aNrm.needsUpdate = true; aDep.needsUpdate = true; aFoam.needsUpdate = true;
+      sWetAttr.needsUpdate = true;
+    }
+
+    var last = performance.now(), lastShown = -1, clock = 0;
+    function frame(now) {
+      var dtr = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      clock += dtr;
+      if (playing && !scrubbing) { t = (t + dtr * speeds[si]) % LOOP; }
+      if (t !== lastShown) {
+        updateWater();
+        lastShown = t;
+        if (!scrubbing) { scrub.value = String(Math.round(t / LOOP * 1000)); }
+        tlabel.textContent = t.toFixed(1) + ' / ' + LOOP.toFixed(1) + ' s';
+      }
+      U.uTime.value = clock;
+      sky.position.copy(camera.position);
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    setStatus('');
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>

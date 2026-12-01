@@ -1,0 +1,142 @@
+{
+ "title": "SWASH run P5f, render crop, La Jolla Shores beside Scripps Pier",
+ "credit": "Wave boundary data: CDIP / Scripps Institution of Oceanography",
+ "grid": {
+  "W": 156,
+  "H": 101,
+  "dx_m": 3.0,
+  "x0": -482,
+  "row0": 529,
+  "x_of_col_i": "x = x0 + dx * i (cell centre at +0.5 m)",
+  "row_of_j": "row = row0 + dx * j (south to north)"
+ },
+ "frames": {
+  "count": 430,
+  "dt_s": 0.199695348838,
+  "fps": 5.007627898290389,
+  "loop_s": 85.86900000034,
+  "t0_model_s": 343.476,
+  "atlases": [
+   "frames_0.png",
+   "frames_1.png"
+  ],
+  "tile_cols": 13,
+  "tile_rows": 20,
+  "per_atlas": 260
+ },
+ "eta": {
+  "min": -0.66,
+  "max": 1.55,
+  "step_m": 0.008700787401574803,
+  "code0": "sand (depth < 0.01 m)",
+  "decode": "eta = min + (code - 1) * step_m, code 1..255"
+ },
+ "foam": {
+  "tau_s": 1.5,
+  "note": "display only: breaking flag block mean, exponential decay"
+ },
+ "sheen": {
+  "tau_s": 6.0,
+  "note": "display only: 1 while wet, exponential decay after"
+ },
+ "bed": {
+  "file": "bed.png",
+  "min": -10.1,
+  "max": 4.9,
+  "decode": "z = min + (R*256+G)/65535*(max-min)",
+  "B": "255 = wet at some time in the loop",
+  "level_m": 0.412,
+  "land_filled_cells": 75,
+  "source": "pod/data/bottom_pierfill.dep, z = -(dep + 0.412), mean of the 4 corners (cell centre, as the run)"
+ },
+ "pier": {
+  "pile_rows": [
+   677,
+   681
+  ],
+  "pile_x": [
+   -328,
+   -318,
+   -309,
+   -300,
+   -291,
+   -282,
+   -273,
+   -264,
+   -255,
+   -246,
+   -237,
+   -228,
+   -218,
+   -209,
+   -200,
+   -191,
+   -182,
+   -173,
+   -164,
+   -155,
+   -146,
+   -136,
+   -127,
+   -118,
+   -109,
+   -100,
+   -91,
+   -82,
+   -73,
+   -64,
+   -55,
+   -46,
+   -36,
+   -27,
+   -18,
+   -9
+  ],
+  "centre_row": 679,
+  "pile_bed_z": {
+   "-328": -7.188,
+   "-318": -7.149,
+   "-309": -6.923,
+   "-300": -6.42,
+   "-291": -5.97,
+   "-282": -5.597,
+   "-273": -5.084,
+   "-264": -4.655,
+   "-255": -4.325,
+   "-246": -3.997,
+   "-237": -3.64,
+   "-228": -3.385,
+   "-218": -3.14,
+   "-209": -2.918,
+   "-200": -2.706,
+   "-191": -2.459,
+   "-182": -2.105,
+   "-173": -1.878,
+   "-164": -1.336,
+   "-155": -1.226,
+   "-146": -1.089,
+   "-136": -0.941,
+   "-127": -0.802,
+   "-118": -0.582,
+   "-109": -0.435,
+   "-100": -0.248,
+   "-91": -0.295,
+   "-82": -0.126,
+   "-73": 0.053,
+   "-64": 0.225,
+   "-55": 0.491,
+   "-46": 0.785,
+   "-36": 1.146,
+   "-27": 1.598,
+   "-18": 2.065,
+   "-9": null
+  },
+  "deck_top_z_est": 9.2,
+  "deck_width_m": 6.858,
+  "note": "deck top ~9.64 m above MLLW (survey marks, research note), minus the 0.412 m level: estimate; datum offset not checked"
+ },
+ "checks": {
+  "loop_seam_rms_m": 0.028433028608560562,
+  "frame_step_rms_m": 0.05025484412908554
+ }
+}

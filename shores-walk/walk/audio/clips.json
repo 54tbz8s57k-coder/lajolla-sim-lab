@@ -1,0 +1,584 @@
+{
+ "written": "2026-11-06",
+ "note": "Crops of openly licensed recordings in data/raw/audio (licences from data/manifests/audio.json). No non-commercial files are used, so none is local-only. Share-alike (CC BY-SA) crops keep that licence.",
+ "clips": [
+  {
+   "id": "gull_western",
+   "file": "clips/gull_western.wav",
+   "inventory": [
+    "bird_western_gull_long",
+    "bird_western_gull_alarm"
+   ],
+   "kind": "event",
+   "licence": "Public domain",
+   "author": "National Park Service (via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:Western_Gull_Golden_Gate_National_Recreation_Area.ogg",
+   "from": "data/raw/audio/wikimedia_commons/Western_Gull_Golden_Gate_National_Recreation_Are.ogg",
+   "crop_s": [
+    0,
+    4.65
+   ],
+   "source_s": 4.6,
+   "sr": 32000,
+   "rms_dbfs_before_norm": -15.9,
+   "norm_gain": 0.895,
+   "local_only": false,
+   "grains": [
+    [
+     0.18,
+     1.62,
+     10.9
+    ],
+    [
+     1.84,
+     2.56,
+     10.4
+    ]
+   ]
+  },
+  {
+   "id": "gull_ringbilled",
+   "file": "clips/gull_ringbilled.wav",
+   "inventory": [
+    "bird_other_gulls"
+   ],
+   "kind": "event",
+   "licence": "CC BY-SA 3.0",
+   "author": "Jonathon Jongsma (xeno-canto XC75111, via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:Larus_delawarensis_-_Ring-billed_Gull_-_XC75111.ogg",
+   "from": "data/raw/audio/wikimedia_commons/Larus_delawarensis_-_Ring-billed_Gull_-_XC75111.ogg",
+   "crop_s": [
+    0.85,
+    16.13
+   ],
+   "source_s": 17,
+   "sr": 32000,
+   "rms_dbfs_before_norm": -28.8,
+   "norm_gain": 2.64,
+   "local_only": false,
+   "grains": [
+    [
+     0.18,
+     0.48,
+     40.3
+    ],
+    [
+     1.34,
+     0.76,
+     27.1
+    ],
+    [
+     2.34,
+     0.5,
+     28.2
+    ],
+    [
+     2.9,
+     0.42,
+     38
+    ],
+    [
+     7.36,
+     0.64,
+     24.5
+    ],
+    [
+     8.28,
+     0.48,
+     36.9
+    ],
+    [
+     11.7,
+     0.5,
+     38.2
+    ],
+    [
+     14.28,
+     0.58,
+     39.3
+    ]
+   ]
+  },
+  {
+   "id": "voices_promenade",
+   "file": "clips/voices_promenade.wav",
+   "inventory": [
+    "people_voices"
+   ],
+   "kind": "bed",
+   "licence": "CC BY 3.0",
+   "author": "david.nmusic (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_13167_15399",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_13167_15399/ProminadePeoplepassing.mp3",
+   "crop_s": [
+    5,
+    75
+   ],
+   "source_s": 132.3,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -43.2,
+   "norm_gain": 5.531,
+   "local_only": false
+  },
+  {
+   "id": "voices_beach",
+   "file": "clips/voices_beach.wav",
+   "inventory": [
+    "people_voices"
+   ],
+   "kind": "bed",
+   "licence": "Public Domain Mark 1.0",
+   "author": "Frank Schulte (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_63869_73638",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_63869_73638/CataniaStrand.mp3",
+   "crop_s": [
+    5,
+    75
+   ],
+   "source_s": 184.3,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -26.4,
+   "norm_gain": 2.651,
+   "local_only": false
+  },
+  {
+   "id": "children_beach",
+   "file": "clips/children_beach.wav",
+   "inventory": [
+    "people_children"
+   ],
+   "kind": "bed",
+   "licence": "CC BY-SA 3.0",
+   "author": "Beeld en Geluid (via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:Spelen_van_kinderen_aan_het_strand_-_SoundCloud_-_Beeld_en_Geluid.ogg",
+   "from": "data/raw/audio/wikimedia_commons/Spelen_van_kinderen_aan_het_strand_-_SoundCloud_.ogg",
+   "crop_s": [
+    120,
+    60
+   ],
+   "source_s": 599.7,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -27.4,
+   "norm_gain": 2.183,
+   "local_only": false
+  },
+  {
+   "id": "traffic_street",
+   "file": "clips/traffic_street.wav",
+   "inventory": [
+    "town_traffic"
+   ],
+   "kind": "bed",
+   "licence": "Public domain",
+   "author": "cori (via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:Sunday_in_the_city_street_noise3.ogg",
+   "from": "data/raw/audio/wikimedia_commons/Sunday_in_the_city_street_noise3.ogg",
+   "crop_s": [
+    5,
+    75
+   ],
+   "source_s": 301.1,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -30.2,
+   "norm_gain": 3.496,
+   "local_only": false
+  },
+  {
+   "id": "jet_sandiego",
+   "file": "clips/jet_sandiego.wav",
+   "inventory": [
+    "town_aircraft"
+   ],
+   "kind": "pass",
+   "licence": "Public Domain Mark 1.0",
+   "author": "stevekb (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_64549_74493",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_64549_74493/LibertyStationPlaneRA.wav",
+   "crop_s": [
+    218.5,
+    45
+   ],
+   "source_s": 273.3,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -24.4,
+   "norm_gain": 1.779,
+   "local_only": false
+  },
+  {
+   "id": "jet_military",
+   "file": "clips/jet_military.wav",
+   "inventory": [
+    "town_aircraft"
+   ],
+   "kind": "pass",
+   "licence": "Public domain (US federal government work; credit NPS)",
+   "author": "National Park Service, Natural Sounds and Night Skies Division",
+   "source": "https://www.nps.gov/subjects/sound/gallery.htm",
+   "from": "data/raw/audio/nps_natural_sounds/nri-JetYOSE.mp3",
+   "crop_s": [
+    0.27,
+    5.16
+   ],
+   "source_s": 5.4,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -16.1,
+   "norm_gain": 1.044,
+   "local_only": false
+  },
+  {
+   "id": "prop_plane",
+   "file": "clips/prop_plane.wav",
+   "inventory": [
+    "town_aircraft"
+   ],
+   "kind": "pass",
+   "licence": "Public domain (US federal government work; credit NPS)",
+   "author": "National Park Service, Natural Sounds and Night Skies Division",
+   "source": "https://www.nps.gov/subjects/sound/gallery.htm",
+   "from": "data/raw/audio/nps_natural_sounds/nri-PropellerGOGA.mp3",
+   "crop_s": [
+    0.41,
+    7.87
+   ],
+   "source_s": 8.3,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -6.3,
+   "norm_gain": 0.892,
+   "local_only": false
+  },
+  {
+   "id": "helicopter",
+   "file": "clips/helicopter.wav",
+   "inventory": [
+    "town_helicopter"
+   ],
+   "kind": "pass",
+   "licence": "Public domain (US federal government work; credit NPS)",
+   "author": "National Park Service, Natural Sounds and Night Skies Division",
+   "source": "https://www.nps.gov/subjects/sound/gallery.htm",
+   "from": "data/raw/audio/nps_natural_sounds/nri-HelicopterYOSE.mp3",
+   "crop_s": [
+    0,
+    4.23
+   ],
+   "source_s": 4.2,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -11.4,
+   "norm_gain": 1.011,
+   "local_only": false
+  },
+  {
+   "id": "surf_bed_silverstrand",
+   "file": "clips/surf_bed_silverstrand.wav",
+   "inventory": [
+    "surf_spill_small",
+    "surf_spill_large"
+   ],
+   "kind": "bed",
+   "licence": "Public Domain Mark 1.0",
+   "author": "Rolf Yngve (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_15352_17890",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_15352_17890/SilverStrand6Nov2012.mp3",
+   "crop_s": [
+    5,
+    90
+   ],
+   "source_s": 122.4,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -29.9,
+   "norm_gain": 4.161,
+   "local_only": false
+  },
+  {
+   "id": "rain_light_bed",
+   "file": "clips/rain_light_bed.wav",
+   "inventory": [
+    "rain_light"
+   ],
+   "kind": "bed",
+   "licence": "CC0",
+   "author": "kvgarlic (freesound.org/people/kvgarlic, via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:Light_Rain_Distant_Thunder_July_5th_2016.wav",
+   "from": "data/raw/audio/wikimedia_commons/Light_Rain_Distant_Thunder_July_5th_2016.wav",
+   "crop_s": [
+    35,
+    39
+   ],
+   "source_s": 110.1,
+   "sr": 32000,
+   "rms_dbfs_before_norm": -43,
+   "norm_gain": 4.36,
+   "local_only": false,
+   "highpass_hz": 180
+  },
+  {
+   "id": "rain_heavy_bed",
+   "file": "clips/rain_heavy_bed.wav",
+   "inventory": [
+    "rain_heavy"
+   ],
+   "kind": "bed",
+   "licence": "CC BY-SA 3.0",
+   "author": "Sage Ross (via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:Heavy_rain_in_Glenshaw,_PA.ogg",
+   "from": "data/raw/audio/wikimedia_commons/Heavy_rain_in_Glenshaw_PA.ogg",
+   "crop_s": [
+    60,
+    70
+   ],
+   "source_s": 336.8,
+   "sr": 32000,
+   "rms_dbfs_before_norm": -24.3,
+   "norm_gain": 2.715,
+   "local_only": false
+  },
+  {
+   "id": "wind_gusts_desert",
+   "file": "clips/wind_gusts_desert.wav",
+   "inventory": [
+    "wind_santa_ana"
+   ],
+   "kind": "bed",
+   "licence": "Public Domain Mark 1.0",
+   "author": "Steven Rowell (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_13595_15862",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_13595_15862/WonderValleywindstorm.mp3",
+   "crop_s": [
+    0,
+    100
+   ],
+   "source_s": 116.6,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -32.8,
+   "norm_gain": 2.462,
+   "local_only": false
+  },
+  {
+   "id": "flagpole_wind",
+   "file": "clips/flagpole_wind.wav",
+   "inventory": [
+    "wind_flag_tower"
+   ],
+   "kind": "bed",
+   "licence": "CC BY-SA 3.0",
+   "author": "Matt Davies (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_5398_6853",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_5398_6853/FlagPolesmp3.mp3",
+   "crop_s": [
+    100,
+    100
+   ],
+   "source_s": 434,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -27.3,
+   "norm_gain": 0.945,
+   "local_only": false
+  },
+  {
+   "id": "volleyball_beach",
+   "file": "clips/volleyball_beach.wav",
+   "inventory": [
+    "people_volleyball"
+   ],
+   "kind": "bed",
+   "licence": "CC BY-SA 3.0",
+   "author": "EASA Nida 2016 (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_32909_37813",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_32909_37813.wav",
+   "crop_s": [
+    0,
+    120
+   ],
+   "source_s": 159.8,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -41.5,
+   "norm_gain": 2.332,
+   "local_only": false
+  },
+  {
+   "id": "outboard_pass",
+   "file": "clips/outboard_pass.wav",
+   "inventory": [
+    "town_outboards"
+   ],
+   "kind": "pass",
+   "licence": "Public Domain Mark 1.0",
+   "author": "Peter Cusack (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_60078_69000",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_60078_69000.mp3",
+   "crop_s": [
+    20,
+    72
+   ],
+   "source_s": 155.2,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -28.6,
+   "norm_gain": 3.395,
+   "local_only": false
+  },
+  {
+   "id": "outboard_pass_uw",
+   "file": "clips/outboard_pass_uw.wav",
+   "inventory": [
+    "town_outboards"
+   ],
+   "kind": "pass",
+   "licence": "Public Domain Mark 1.0",
+   "author": "Peter Cusack (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_60078_69001",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_60078_69001.mp3",
+   "crop_s": [
+    20,
+    72
+   ],
+   "source_s": 155.2,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -33.3,
+   "norm_gain": 4.018,
+   "local_only": false
+  },
+  {
+   "id": "boat_diesel",
+   "file": "clips/boat_diesel.wav",
+   "inventory": [
+    "town_research_boats"
+   ],
+   "kind": "bed",
+   "licence": "Public Domain Mark 1.0",
+   "author": "Constantine Katsiris (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_14958_17431",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_14958_17431.mp3",
+   "crop_s": [
+    60,
+    100
+   ],
+   "source_s": 540.9,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -28.4,
+   "norm_gain": 3.666,
+   "local_only": false
+  },
+  {
+   "id": "pier_winch",
+   "file": "clips/pier_winch.wav",
+   "inventory": [
+    "town_research_boats"
+   ],
+   "kind": "bed",
+   "licence": "Public Domain Mark 1.0",
+   "author": "JOe Stevens (Radio Aporee, Internet Archive)",
+   "source": "https://archive.org/details/aporee_18329_21291",
+   "from": "data/raw/audio/internet_archive_aporee/aporee_18329_21291/contactmicsonwinchonpier01.mp3",
+   "crop_s": [
+    0,
+    35
+   ],
+   "source_s": 89.8,
+   "sr": 24000,
+   "rms_dbfs_before_norm": -39.4,
+   "norm_gain": 13.193,
+   "local_only": false
+  },
+  {
+   "id": "gate_clasp",
+   "file": "clips/gate_clasp.wav",
+   "inventory": [
+    "obj_pier_gate"
+   ],
+   "kind": "event",
+   "licence": "Public domain",
+   "author": "stephan (via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg",
+   "from": "data/raw/audio/wikimedia_commons/Rusty_metal_door_clasp.ogg",
+   "crop_s": [
+    0,
+    22.3
+   ],
+   "source_s": 22.3,
+   "sr": 32000,
+   "rms_dbfs_before_norm": -34.8,
+   "norm_gain": 1.641,
+   "local_only": false,
+   "grains": [
+    [
+     0.2,
+     0.88,
+     44.2
+    ],
+    [
+     2.22,
+     0.64,
+     27.7
+    ],
+    [
+     4.2,
+     0.32,
+     23.7
+    ],
+    [
+     4.56,
+     0.94,
+     42.3
+    ],
+    [
+     6.74,
+     0.78,
+     33.2
+    ],
+    [
+     9.02,
+     1.4,
+     40.3
+    ],
+    [
+     10.68,
+     0.3,
+     38
+    ],
+    [
+     12.58,
+     2.46,
+     47.1
+    ],
+    [
+     19.8,
+     0.62,
+     26.1
+    ],
+    [
+     20.56,
+     1.62,
+     46.7
+    ]
+   ]
+  },
+  {
+   "id": "whistle",
+   "file": "clips/whistle.wav",
+   "inventory": [
+    "people_pa_whistle"
+   ],
+   "kind": "event",
+   "licence": "CC0",
+   "author": "SpliceSound (via Wikimedia Commons)",
+   "source": "https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav",
+   "from": "data/raw/audio/wikimedia_commons/218318_splicesound_referee-whistle-blow-gymnasiu.wav",
+   "crop_s": [
+    0,
+    3.3
+   ],
+   "source_s": 3.3,
+   "sr": 32000,
+   "rms_dbfs_before_norm": -18.9,
+   "norm_gain": 1.507,
+   "local_only": false,
+   "grains": [
+    [
+     0.04,
+     2.14,
+     69.6
+    ]
+   ]
+  }
+ ]
+}

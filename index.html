@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Jolla Sim Lab</title>
+<meta name="description" content="Live experiments from La Jolla Sim: waves, sand, light, mist and a walk on La Jolla Shores beside Scripps Pier.">
+<style>
+:root {
+  --bg: #f3f1ec; --card: #ffffff; --ink: #1b2328; --muted: #5b666c; --line: #ddd8cf;
+  --accent: #b4561c; --sea: #165e6e; --tag-bg: #fbe9dc; --tag-ink: #8a3d0d;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #0e1417; --card: #151e22; --ink: #e6e9e6; --muted: #9aa7ab; --line: #24333a;
+    --accent: #f0975a; --sea: #6cc3d3; --tag-bg: #3a2414; --tag-ink: #f6b386; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #0e1417; --card: #151e22; --ink: #e6e9e6; --muted: #9aa7ab; --line: #24333a;
+  --accent: #f0975a; --sea: #6cc3d3; --tag-bg: #3a2414; --tag-ink: #f6b386; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 40px 16px 56px; }
+header { display: grid; gap: 10px; margin-bottom: 28px; }
+.eyebrow { font: 600 12px/1 ui-monospace, Consolas, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--sea); }
+h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.05; letter-spacing: -0.01em; }
+.lede { margin: 0; max-width: 64ch; color: var(--muted); }
+.lede a, footer a { color: var(--accent); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); list-style: none; margin: 0; padding: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, transform .15s; }
+.card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.card a.hit { color: inherit; text-decoration: none; display: flex; flex-direction: column; height: 100%; }
+.card a.hit:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.thumb { height: 120px; position: relative; }
+.thumb span { position: absolute; left: 14px; bottom: 10px; font: 600 11px/1 ui-monospace, Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.88); }
+.body { padding: 14px 16px 16px; display: grid; gap: 6px; flex: 1; align-content: start; }
+.body h2 { margin: 0; font-size: 1.15rem; line-height: 1.25; }
+.body p { margin: 0; color: var(--muted); font-size: .95rem; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tag { font: 600 11px/1.6 ui-monospace, Consolas, monospace; padding: 1px 8px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-ink); }
+.tag.soft { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.t-sea { background: linear-gradient(160deg, #0d3b4a, #1f7d8c 55%, #e8b27a); }
+.t-sand { background: linear-gradient(160deg, #7a5a3a, #d2ad7c 60%, #f1dfc2); }
+.t-light { background: linear-gradient(160deg, #241a10, #8a4c1c 50%, #f2c57a); }
+.t-map { background: linear-gradient(160deg, #0a1a23, #1d4a52 55%, #7cc27a); }
+.t-mist { background: linear-gradient(160deg, #101418, #4a5a6c 50%, #d9e3ea); }
+.t-kelp { background: linear-gradient(160deg, #0f2318, #2f6a3a 55%, #b8c86a); }
+.t-doc { background: linear-gradient(160deg, #13232b, #2b5566 55%, #c8642a); }
+footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">La Jolla Sim</div>
+    <h1>La Jolla Sim Lab</h1>
+    <p class="lede">Live experiments from a 1:1 walk of La Jolla Shores and Scripps Pier at sunset: breaking waves, sand physics, light transport, sea mist and a living map of the coast. Each page runs in your browser. The finished beach is at <a href="https://54tbz8s57k-coder.github.io/cutaway-beach/">Cutaway Beach</a>.</p>
+  </header>
+  <ul class="grid">
+    <li class="card"><a class="hit" href="shores-walk/"><div class="thumb t-sea"><span>Walk</span></div><div class="body"><h2>Shores Walk</h2><p>Walk, swim and fly around La Jolla Shores and Scripps Pier with a computed sky, surf and sound for any date and time.</p><div class="tags"><span class="tag">needs WebGPU desktop</span><span class="tag soft">151 MB of data</span></div></div></a></li>
+    <li class="card"><a class="hit" href="barrel-lab/"><div class="thumb t-sea"><span>Waves</span></div><div class="body"><h2>Barrel Lab</h2><p>Sets of breaking waves on a La Jolla bar, from a parametric barrel model or a baked atlas of overturning profiles.</p><div class="tags"><span class="tag">needs WebGPU desktop</span></div></div></a></li>
+    <li class="card"><a class="hit" href="water1-wave-preview/"><div class="thumb t-sea"><span>Waves</span></div><div class="body"><h2>Water1 Wave Preview</h2><p>A looping SWASH wave run beside Scripps Pier, driven by CDIP buoy data, played back over the real seabed.</p><div class="tags"><span class="tag soft">WebGL</span></div></div></a></li>
+    <li class="card"><a class="hit" href="cove-surge/"><div class="thumb t-sea"><span>Waves</span></div><div class="body"><h2>Cove Surge</h2><p>An SPH particle sea crashing into a rocky cove, with an octree neighbour search you can compare against a grid.</p><div class="tags"><span class="tag soft">WebGL 2</span></div></div></a></li>
+    <li class="card"><a class="hit" href="surf-spray-pipeline/"><div class="thumb t-doc"><span>Notes</span></div><div class="body"><h2>Surf and Spray Pipeline</h2><p>How the chain from ocean buoy to rendered surf and spray fits together, and where each piece stands.</p><div class="tags"><span class="tag soft">article</span></div></div></a></li>
+    <li class="card"><a class="hit" href="sand-box/"><div class="thumb t-sand"><span>Sand</span></div><div class="body"><h2>Sand Box</h2><p>Pour, dig and wet sand in a 2D MLS-MPM simulation that settles into real angles of repose.</p><div class="tags"><span class="tag soft">works on phones</span></div></div></a></li>
+    <li class="card"><a class="hit" href="sand-mpm/"><div class="thumb t-sand"><span>Sand</span></div><div class="body"><h2>Sand MPM</h2><p>A 3D GPU sand simulation with sandcastles, footprints and column collapses, plus a built-in lab test.</p><div class="tags"><span class="tag">needs WebGPU desktop</span></div></div></a></li>
+    <li class="card"><a class="hit" href="ray-vs-path/"><div class="thumb t-light"><span>Light</span></div><div class="body"><h2>Ray vs Path Tracing</h2><p>Wipe between ray tracing, path tracing and photon mapping on a water box, a Cornell box and a material shelf.</p><div class="tags"><span class="tag">needs WebGPU desktop</span></div></div></a></li>
+    <li class="card"><a class="hit" href="material-lab/"><div class="thumb t-light"><span>Light</span></div><div class="body"><h2>Lab</h2><p>A material test room with numbered checks for metals, glass, water, wax and thin films against reference renders.</p><div class="tags"><span class="tag">needs WebGPU desktop</span></div></div></a></li>
+    <li class="card"><a class="hit" href="mist-glimmer/"><div class="thumb t-mist"><span>Light</span></div><div class="body"><h2>Mist Glimmer</h2><p>A sunlit puff of water mist rendered from Mie theory, with rainbows, fogbows and the glint of falling drops.</p><div class="tags"><span class="tag soft">WebGL 2</span></div></div></a></li>
+    <li class="card"><a class="hit" href="forest-floor-lod/"><div class="thumb t-kelp"><span>Plants</span></div><div class="body"><h2>Forest Floor LOD</h2><p>Growth-based seaweed generators for the kelp forest floor, with level-of-detail switching you can inspect.</p><div class="tags"><span class="tag">needs WebGPU desktop</span></div></div></a></li>
+    <li class="card"><a class="hit" href="living-map/"><div class="thumb t-map"><span>Map</span></div><div class="body"><h2>La Jolla Living Map</h2><p>An 8 km square of real seabed where weather, water, kelp and animals run on one seeded schedule.</p><div class="tags"><span class="tag soft">works on phones</span></div></div></a></li>
+  </ul>
+  <footer>
+    <p>Wave data: CDIP / Scripps Institution of Oceanography. Some pages include third-party assets credited in place; see <a href="NOTICE.txt">NOTICE.txt</a>.</p>
+    <p>Back to <a href="https://54tbz8s57k-coder.github.io/cutaway-beach/">Cutaway Beach</a>.</p>
+  </footer>
+</div>
+</body>
+</html>

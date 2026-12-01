@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sand Box</title>
+<style>:root{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head>
+<body>
+<style>
+/* Layout: one-screen toy. Thin header with readouts, the sandbox fills the middle, tools sit in a wrapping bar under the thumb. */
+:root {
+  --bg: #e6eeee;          /* sea-foam grey */
+  --panel: #f6f8f7;
+  --ink: #13262d;         /* deep kelp-water navy */
+  --muted: #586c72;
+  --line: #c4d2d3;
+  --sea: #1d5f6d;         /* La Jolla Cove water */
+  --sun: #b85a17;         /* golden-hour accent (text-safe on light) */
+  --sun-fill: #d9732a;
+  --on-sea: #f6f8f7;
+  --sky-a: #cfe2e5;       /* canvas sky, top */
+  --sky-b: #f0dcc2;       /* canvas sky, horizon haze */
+  --floor: #8c7656;       /* packed tide-line sand */
+  --rock: #a07f5c;        /* Torrey sandstone */
+  --sand-lit: 1;          /* sand brightness in this theme */
+  --font-display: "Avenir Next", Avenir, "Futura", "Century Gothic", "Segoe UI", system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-data: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b161b; --panel: #12222a; --ink: #e5e0d3; --muted: #92a3a7; --line: #233840;
+    --sea: #5eb0bf; --sun: #f0954a; --sun-fill: #f0954a; --on-sea: #0b161b;
+    --sky-a: #0a1820; --sky-b: #2c2531; --floor: #5f5141; --rock: #7a6149; --sand-lit: 0.86;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b161b; --panel: #12222a; --ink: #e5e0d3; --muted: #92a3a7; --line: #233840;
+  --sea: #5eb0bf; --sun: #f0954a; --sun-fill: #f0954a; --on-sea: #0b161b;
+  --sky-a: #0a1820; --sky-b: #2c2531; --floor: #5f5141; --rock: #7a6149; --sand-lit: 0.86;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body);
+  margin: 0; overflow: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px;
+  -webkit-tap-highlight-color: transparent;
+}
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; letter-spacing: 0.01em; margin: 0; }
+h1 span { color: var(--sun); font-weight: 500; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margin-left: 6px; }
+.readout { font-family: var(--font-data); font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.readout b { color: var(--ink); font-weight: 600; }
+.readout .warn, .readout .warn b { color: var(--sun); }
+#stage { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
+#sand {
+  display: block; touch-action: none; user-select: none; -webkit-user-select: none;
+  border-radius: 6px; background: var(--sky-b);
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: crosshair; max-width: 100%;
+}
+.over {
+  position: absolute; left: 50%; transform: translate(-50%, -50%);
+  pointer-events: none; text-align: center; font-family: var(--font-display);
+  transition: opacity 0.4s ease;
+}
+#hint { top: 36%; font-size: 1rem; color: var(--ink); opacity: 0.8; max-width: 80%; text-wrap: balance; }
+#hint small { display: block; margin-top: 4px; font-family: var(--font-body); font-size: 0.8rem; color: var(--muted); }
+#hint.gone { opacity: 0; }
+#full {
+  top: 14%; font: 600 0.85rem/1.2 var(--font-display); color: var(--on-sea); background: var(--sea);
+  padding: 9px 14px; border-radius: 999px; white-space: nowrap; opacity: 0;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+}
+#full.on { opacity: 1; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg { display: flex; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); padding: 3px; gap: 2px; }
+button {
+  font: 600 0.9rem/1 var(--font-display); color: var(--ink); background: var(--panel);
+  border: 0; border-radius: 10px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.seg button { box-shadow: none; background: transparent; min-height: 44px; border-radius: 9px; }
+.seg button[aria-pressed="true"] { background: var(--sea); color: var(--on-sea); }
+#wet { min-width: 4.6em; }
+#wet[aria-pressed="true"] { background: #6b4a2b; color: #f6efe4; box-shadow: none; }
+#clear { min-width: 5.4em; }
+#clear.arm { background: var(--sun-fill); color: #fff; box-shadow: none; }
+#pause { min-width: 5.2em; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--sun-fill); outline-offset: 2px; }
+.brush { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); flex: 1 1 150px; max-width: 280px; box-sizing: border-box; }
+.brush label { font: 600 0.8rem/1 var(--font-display); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 6.2em; }
+.brush input { flex: 1 1 60px; width: 60px; min-width: 60px; accent-color: var(--sun-fill); height: 32px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* phone: tools on one row, brush slider full width under them */
+@media (max-width: 480px) {
+  .bar { gap: 6px; }
+  button, .seg button { padding: 0 9px; font-size: 0.85rem; }
+  /* row 1: tools + Dry/Wet; row 2: brush, Pause, Clear */
+  .brush { order: 9; flex: 1 1 120px; max-width: none; padding: 0 10px; }
+  .brush label { min-width: 5.6em; }
+  #pause, #clear { order: 10; min-width: 4.4em; }
+  #wet { min-width: 3.8em; }
+  .readout { gap: 8px; }
+  h1 span { display: none; }
+  #full { white-space: normal; width: 76%; }
+  #slow { display: none; }   /* the fps readout turns orange instead, so the header never reflows */
+}
+</style>
+
+<header>
+  <h1>Sand Box<span>MLS-MPM</span></h1>
+  <div class="readout" aria-live="off">
+    <span id="countw"><b id="count">0</b> / <span id="cap">–</span> grains</span>
+    <span id="fpsw"><b id="fps">–</b> fps</span>
+    <span id="slow" class="warn" hidden>slow motion</span>
+  </div>
+</header>
+
+<div id="stage">
+  <canvas id="sand" aria-label="Sandbox. Draw with a finger or mouse."></canvas>
+  <div id="hint" class="over">Draw to pour sand, hold still for a stream<small>Dry sand settles into 30–35° slopes and slides when you dig under it. Wet sand holds its shape.</small></div>
+  <div id="full" class="over" role="status" aria-live="polite">Box full. Erase some sand or tap Clear.</div>
+</div>
+
+<div class="bar" role="toolbar" aria-label="Sandbox tools">
+  <div class="seg" role="group" aria-label="Tool">
+    <button id="t-sand" aria-pressed="true" title="Sand (S)">Sand</button>
+    <button id="t-wall" aria-pressed="false" title="Wall (W)">Wall</button>
+    <button id="t-erase" aria-pressed="false" title="Erase (E)">Erase</button>
+  </div>
+  <button id="wet" aria-pressed="false" title="Wet sand sticks together (D)">Dry</button>
+  <div class="brush">
+    <label for="size" id="sizel">Brush 19 cm</label>
+    <input id="size" type="range" min="2" max="12" step="1" value="6">
+  </div>
+  <button id="pause" aria-pressed="false" title="Pause (Space)">Pause</button>
+  <button id="clear" title="Clear everything (tap twice)">Clear</button>
+</div>
+
+<script type="text/plain" id="worker-src">
+'use strict';
+// 2D MLS-MPM (Hu et al. 2018) + Drucker-Prager sand (Klar et al. 2016), SI units, y up.
+const G = 9.81, RHO = 1600, NU = 0.3;
+let QC = 0.02;                                // tensile plastic strain that breaks capillary bridges
+// material: Young's modulus E (Pa), friction angle phi (deg), wet cohesion coh (Pa); set by setMat()
+let E, MU, LAM, PHI, SINP, COSP, ALPHA, KA, KCOH, TRAPEX_WET, CP, MU_FLOOR, COH;
+function setMat(e, phiDeg, coh, qc) {
+  E = e; COH = coh; if (qc) QC = qc;
+  MU = E / (2 * (1 + NU)); LAM = E * NU / ((1 + NU) * (1 - 2 * NU));
+  PHI = phiDeg * Math.PI / 180; SINP = Math.sin(PHI); COSP = Math.cos(PHI);
+  ALPHA = Math.sqrt(2 / 3) * 2 * SINP / (3 - SINP);
+  KA = (LAM + MU) / MU * ALPHA;               // (d*lam + 2mu)/(2mu) * alpha, d = 2
+  KCOH = Math.sqrt(2 / 3) * 6 * COH * COSP / (3 - SINP);
+  TRAPEX_WET = KCOH / (ALPHA * 2 * (LAM + MU));
+  CP = Math.sqrt((LAM + 2 * MU) / RHO);       // P-wave speed
+  MU_FLOOR = Math.tan(PHI);
+}
+// E = 50 kPa keeps 9 substeps per 60 Hz frame at dx = 1.56 cm. phi_DP = 46 deg is a calibration: with the
+// impact terms below, held pours, dropped clods, tunnels and a phone-size box all settle at 28-38 deg, mean ~32
+// (NOTES.md, T2). The DP cone is Klar's 3D compression fit, which stands lower than phi in 2D plane strain.
+setMat(5.0e4, 46, 2000);
+let CFL_EL = 0.8, CFL_V = 0.5;
+// Grain impacts are inelastic, but a 50 kPa continuum hit at 4 m/s (Mach 0.6) stores the blow as elastic volume
+// strain and throws sand back up higher than it fell. Three terms make landings dead without losing sand:
+//  VISC  bulk viscosity while compressing (Pa s);  VISCE bulk viscosity while a squeezed grain re-expands (rebound);
+//  EPSC  volume strain above which a FAST squeeze (div v < -DIVC 1/s) is taken out of F and stashed, and KREL the
+//        fraction of the stash handed back per substep, so the volume returns over ~0.2 s instead of in one bounce.
+let VISC = 30, VISCE = 50, EPSC = 0.10, DIVC = 10, KREL = 0.01;
+const MAXSUB = 40, VCLAMP = 20;
+const BND = 3, MU_SIDE = 0.2, MU_WALL = 0.5;
+const MAXP = 150000;
+// particles seeded per cell, and their in-cell offsets
+let PPC = 2;
+const SEED = { 2: [0.25, 0.25, 0.75, 0.75], 3: [0.2, 0.3, 0.75, 0.2, 0.45, 0.8], 4: [0.25, 0.25, 0.75, 0.25, 0.25, 0.75, 0.75, 0.75] };
+
+let NX = 128, NY = 128, DX = 2 / 128, INV = 64, NN = 0;
+let n = 0, cap = 12000;
+let gm, gvx, gvy, bc, bnx, bny, bmu, solid, cnt, solidVer = 0, solidSent = -1;
+const px = new Float32Array(MAXP), py = new Float32Array(MAXP), vx = new Float32Array(MAXP), vy = new Float32Array(MAXP);
+const c00 = new Float32Array(MAXP), c01 = new Float32Array(MAXP), c10 = new Float32Array(MAXP), c11 = new Float32Array(MAXP);
+const f00 = new Float32Array(MAXP), f01 = new Float32Array(MAXP), f10 = new Float32Array(MAXP), f11 = new Float32Array(MAXP);
+const t00 = new Float32Array(MAXP), t01 = new Float32Array(MAXP), t11 = new Float32Array(MAXP);
+const vcA = new Float32Array(MAXP), qA = new Float32Array(MAXP), mult = new Float32Array(MAXP), kcA = new Float32Array(MAXP);
+const col = new Uint8Array(MAXP), wetA = new Uint8Array(MAXP);
+const ARR = [px, py, vx, vy, c00, c01, c10, c11, f00, f01, f10, f11, t00, t01, t11, vcA, qA, mult, col, wetA, kcA];
+let vmax = 0, repairs = 0, perPS = 0, lastMs = 0, lastSub = 0, slow = false, simTime = 0;
+let rng = 0x2545F491;
+function rand() { rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5; return (rng >>> 0) / 4294967296; }
+function hash2(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(i, j), b = hash2(i + 1, j), c = hash2(i, j + 1), d = hash2(i + 1, j + 1);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+function init(nx, ny) {
+  // dx is fixed (1.5625 cm) so every screen size gets the same physics
+  NX = nx; NY = ny; DX = 1 / 64; INV = 1 / DX; NN = NX * NY;
+  gm = new Float64Array(NN); gvx = new Float64Array(NN); gvy = new Float64Array(NN);
+  bc = new Uint8Array(NN); bnx = new Float32Array(NN); bny = new Float32Array(NN); bmu = new Float32Array(NN);
+  solid = new Uint8Array(NN); cnt = new Uint16Array(NN);
+  n = 0; repairs = 0; vmax = 0; solidVer++;
+  buildBC();
+}
+function buildBC() {
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const k = j * NX + i;
+    let t = 0, nx_ = 0, ny_ = 0, m = 0;
+    const L = i < BND, Rr = i > NX - 1 - BND, D = j < BND, U = j > NY - 1 - BND;
+    if ((L || Rr) && (D || U)) t = 2;
+    else if (D) { t = 1; ny_ = 1; m = MU_FLOOR; }
+    else if (U) { t = 1; ny_ = -1; m = 0; }
+    else if (L) { t = 1; nx_ = 1; m = MU_SIDE; }
+    else if (Rr) { t = 1; nx_ = -1; m = MU_SIDE; }
+    else if (solid[k]) {
+      const gx = solid[k - 1] - solid[k + 1], gy = solid[k - NX] - solid[k + NX];
+      const gx2 = gx * 2 + (solid[k - NX - 1] + solid[k + NX - 1]) - (solid[k - NX + 1] + solid[k + NX + 1]);
+      const gy2 = gy * 2 + (solid[k - NX - 1] + solid[k - NX + 1]) - (solid[k + NX - 1] + solid[k + NX + 1]);
+      const l = Math.hypot(gx2, gy2);
+      if (l > 0.5) { t = 1; nx_ = gx2 / l; ny_ = gy2 / l; m = MU_WALL; } else t = 2;
+    }
+    bc[k] = t; bnx[k] = nx_; bny[k] = ny_; bmu[k] = m;
+  }
+}
+function resetP(p) {
+  vx[p] = 0; vy[p] = 0; c00[p] = c01[p] = c10[p] = c11[p] = 0;
+  f00[p] = 1; f01[p] = 0; f10[p] = 0; f11[p] = 1; t00[p] = t01[p] = t11[p] = 0; vcA[p] = 0; kcA[p] = 0;
+}
+function addP(x, y, wet) {
+  if (n >= cap) return false;
+  const p = n++;
+  px[p] = x; py[p] = y; resetP(p); qA[p] = 0;
+  mult[p] = 0.45 + 1.1 * vnoise(x / 0.05, y / 0.05);
+  col[p] = (rand() * 128) | 0; wetA[p] = wet ? 1 : 0;      // col: the grain's render seed, moves with it
+  return true;
+}
+function removeP(p) {
+  const l = --n;
+  if (p !== l) for (let a = 0; a < ARR.length; a++) ARR[a][p] = ARR[a][l];
+}
+// cell lists (counting sort) so a stamp can check the distance to every nearby grain
+let cstart = null, clist = null, headNew = null, nextNew = null;
+function buildCounts() {
+  if (!cstart || cstart.length !== NN + 1) cstart = new Int32Array(NN + 1);
+  if (!clist) { clist = new Int32Array(MAXP); nextNew = new Int32Array(MAXP); }
+  if (!headNew || headNew.length !== NN) headNew = new Int32Array(NN);
+  headNew.fill(-1);
+  cnt.fill(0);
+  for (let p = 0; p < n; p++) { const k = ((py[p] * INV) | 0) * NX + ((px[p] * INV) | 0); cnt[k]++; }
+  let a = 0; for (let k = 0; k < NN; k++) { cstart[k] = a; a += cnt[k]; } cstart[NN] = a;
+  const fillp = cstart.slice(0, NN);
+  for (let p = 0; p < n; p++) { const k = ((py[p] * INV) | 0) * NX + ((px[p] * INV) | 0); clist[fillp[k]++] = p; }
+}
+// true if no grain (old, or stamped earlier in this message) lies within sqrt(d2) cells of (x, y), in cell units.
+// 0.45 cells for strokes (the seed lattice is 0.57+ apart, so a fresh shape is never holed); 0.6 for a held pour.
+function freeAt(x, y, d2) {
+  const i = x | 0, j = y | 0;
+  for (let jj = j - 1; jj <= j + 1; jj++) for (let ii = i - 1; ii <= i + 1; ii++) {
+    const k = jj * NX + ii;
+    for (let a = cstart[k], b = cstart[k + 1]; a < b; a++) { const p = clist[a], ex = px[p] * INV - x, ey = py[p] * INV - y; if (ex * ex + ey * ey < d2) return false; }
+    for (let p = headNew[k]; p >= 0; p = nextNew[p]) { const ex = px[p] * INV - x, ey = py[p] * INV - y; if (ex * ex + ey * ey < d2) return false; }
+  }
+  return true;
+}
+// A held (still) finger is an emitter, not a paint brush: it drops a new blob only once most of the brush disc
+// has emptied. Refilling the gaps of a stretching stream every frame would pack ~40% extra mass into the pile.
+const SEEDS = [];
+function stampSand(x, y, r, wet, hold) {
+  const ci = x * INV, cj = y * INV, rc = r * INV, r2 = rc * rc;
+  const i0 = Math.max(BND, Math.floor(ci - rc)), i1 = Math.min(NX - BND - 2, Math.ceil(ci + rc));
+  const j0 = Math.max(BND, Math.floor(cj - rc)), j1 = Math.min(NY - BND - 2, Math.ceil(cj + rc));
+  let full = false;
+  SEEDS.length = 0;
+  let tot = 0;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const ddx = i + 0.5 - ci, ddy = j + 0.5 - cj;
+    if (ddx * ddx + ddy * ddy > r2) continue;
+    const k = j * NX + i;
+    if (solid[k] || solid[k + 1] || solid[k + NX] || solid[k + NX + 1]) continue;
+    for (let q = 0; q < PPC; q++) {
+      const sx = i + SEED[PPC][2 * q] + (rand() - 0.5) * 0.1, sy = j + SEED[PPC][2 * q + 1] + (rand() - 0.5) * 0.1;
+      tot++;
+      if (freeAt(sx, sy, hold ? 0.36 : 0.2)) SEEDS.push(sx, sy);
+    }
+  }
+  if (hold && SEEDS.length < 0.7 * 2 * tot) return false;
+  for (let a = 0; a < SEEDS.length; a += 2) {
+    const sx = SEEDS[a], sy = SEEDS[a + 1];
+    if (!addP(sx * DX, sy * DX, wet)) { full = true; break; }
+    const kk = (sy | 0) * NX + (sx | 0), q2 = n - 1; nextNew[q2] = headNew[kk]; headNew[kk] = q2;
+  }
+  return full;
+}
+function erase(x, y, r) {
+  const r2 = r * r;
+  for (let p = n - 1; p >= 0; p--) { const ddx = px[p] - x, ddy = py[p] - y; if (ddx * ddx + ddy * ddy < r2) removeP(p); }
+  let ch = false;
+  forNodes(x, y, r, (k) => { if (solid[k]) { solid[k] = 0; ch = true; } });
+  return ch;
+}
+function forNodes(x, y, r, fn) {
+  const ci = x * INV, cj = y * INV, rc = r * INV, r2 = rc * rc;
+  const i0 = Math.max(BND, Math.floor(ci - rc)), i1 = Math.min(NX - BND - 1, Math.ceil(ci + rc));
+  const j0 = Math.max(BND, Math.floor(cj - rc)), j1 = Math.min(NY - BND - 1, Math.ceil(cj + rc));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const ddx = i - ci, ddy = j - cj; if (ddx * ddx + ddy * ddy <= r2) fn(j * NX + i);
+  }
+}
+function wall(x, y, r) {
+  let ch = false;
+  forNodes(x, y, r, (k) => { if (!solid[k]) { solid[k] = 1; ch = true; } });
+  return ch;
+}
+function pushOut(p) {
+  const i = Math.round(px[p] * INV), j = Math.round(py[p] * INV);
+  const k = j * NX + i;
+  if (!solid[k]) return;
+  let dx_ = bnx[k], dy_ = bny[k];
+  if (bc[k] !== 1) { dx_ = 0; dy_ = 1; }
+  for (let s = 1; s < NY; s++) {
+    const ii = Math.round(i + dx_ * s), jj = Math.round(j + dy_ * s);
+    if (ii < BND || ii > NX - BND - 1 || jj < BND || jj > NY - BND - 1) break;
+    if (!solid[jj * NX + ii]) {
+      px[p] = (ii + dx_ * 0.5 + (rand() - 0.5) * 0.3) * DX; py[p] = (jj + dy_ * 0.5 + (rand() - 0.5) * 0.3) * DX;
+      vx[p] = 0; vy[p] = 0; c00[p] = c01[p] = c10[p] = c11[p] = 0; return;
+    }
+  }
+}
+
+// log and exp near 1 / near 0 by series (|err| < 1e-7), library calls outside that range
+function flog(x) { if (x > 0.6 && x < 1.7) { const u = (x - 1) / (x + 1), u2 = u * u; return 2 * u * (1 + u2 * (1 / 3 + u2 * (0.2 + u2 * (1 / 7 + u2 / 9)))); } return Math.log(x); }
+function fexp(e) { if (e > -0.35 && e < 0.35) return 1 + e * (1 + e * (0.5 + e * (1 / 6 + e * (1 / 24 + e * (1 / 120 + e / 720))))); return Math.exp(e); }
+
+// One MLS-MPM substep. Every global used in a hot loop is copied to a local first: V8 then keeps them in
+// registers instead of reloading (and TDZ-checking) script-scope bindings on every access.
+function substep(dt) {
+  const np = n, nx = NX, inv = INV, dx = DX, nn = NN;
+  const PX = px, PY = py, VX = vx, VY = vy, C00 = c00, C01 = c01, C10 = c10, C11 = c11;
+  const F00 = f00, F01 = f01, F10 = f10, F11 = f11, T00 = t00, T01 = t01, T11 = t11;
+  const GM = gm, GX = gvx, GY = gvy, BC = bc, BNX = bnx, BNY = bny, BMU = bmu, vlim = 0.25 * RHO * dx * dx / dt, visc = Math.min(VISC, vlim), viscE = Math.min(VISCE, vlim);   // explicit viscous limit
+  GM.fill(0); GX.fill(0); GY.fill(0);
+  const sc = dt * 4 * inv * inv / RHO;
+  // P2G (Hu 2018 Eq. 29: momentum + MLS stress term folded into the affine matrix)
+  for (let p = 0; p < np; p++) {
+    const x = PX[p] * inv, y = PY[p] * inv;
+    const bx = (x - 0.5) | 0, by = (y - 0.5) | 0;
+    const fx = x - bx, fy = y - by;
+    const wx0 = 0.5 * (1.5 - fx) * (1.5 - fx), wx1 = 0.75 - (fx - 1) * (fx - 1), wx2 = 0.5 * (fx - 0.5) * (fx - 0.5);
+    const wy0 = 0.5 * (1.5 - fy) * (1.5 - fy), wy1 = 0.75 - (fy - 1) * (fy - 1), wy2 = 0.5 * (fy - 0.5) * (fy - 0.5);
+    const ts = T01[p], cA = C00[p], cD = C11[p], trc = cA + cD;
+    const pv = trc < 0 ? visc * trc : (F00[p] * F11[p] - F01[p] * F10[p] < 0.999 ? viscE * trc : 0);              // inelastic grain impacts: bulk viscous pressure in compression only
+    const a00 = cA - sc * (T00[p] + pv), a01 = C01[p] - sc * ts, a10 = C10[p] - sc * ts, a11 = cD - sc * (T11[p] + pv);
+    const vxp = VX[p], vyp = VY[p];
+    const d0 = -fx * dx, d1 = (1 - fx) * dx, d2 = (2 - fx) * dx;
+    // velocity at the three x-offsets of a row, before the y term
+    const ux0 = vxp + a00 * d0, ux1 = vxp + a00 * d1, ux2 = vxp + a00 * d2;
+    const uy0 = vyp + a10 * d0, uy1 = vyp + a10 * d1, uy2 = vyp + a10 * d2;
+    let k = by * nx + bx, dy = -fy * dx, wy = wy0, w, ey, fyv;
+    for (let j = 0; j < 3; j++) {
+      ey = a01 * dy; fyv = a11 * dy;
+      w = wx0 * wy; GM[k] += w; GX[k] += w * (ux0 + ey); GY[k] += w * (uy0 + fyv);
+      w = wx1 * wy; GM[k + 1] += w; GX[k + 1] += w * (ux1 + ey); GY[k + 1] += w * (uy1 + fyv);
+      w = wx2 * wy; GM[k + 2] += w; GX[k + 2] += w * (ux2 + ey); GY[k + 2] += w * (uy2 + fyv);
+      k += nx; dy += dx; wy = j === 0 ? wy1 : wy2;
+    }
+  }
+  // grid update + boundaries (Hu 2018 Eq. 25, Coulomb friction, separating)
+  const gdt = G * dt;
+  for (let k = 0; k < nn; k++) {
+    const m = GM[k]; if (m === 0) continue;
+    const im = 1 / m;
+    let ux = GX[k] * im, uy = GY[k] * im - gdt;
+    const t = BC[k];
+    if (t === 1) {
+      const nx_ = BNX[k], ny_ = BNY[k], vn = ux * nx_ + uy * ny_;
+      if (vn < 0) {
+        const tx = ux - vn * nx_, ty = uy - vn * ny_, vt = Math.sqrt(tx * tx + ty * ty);
+        const s = vt + BMU[k] * vn;
+        if (s <= 0 || vt < 1e-12) { ux = 0; uy = 0; } else { const f = s / vt; ux = tx * f; uy = ty * f; }
+      }
+    } else if (t === 2) { ux = 0; uy = 0; }
+    GX[k] = ux; GY[k] = uy;
+  }
+  // G2P: velocity, APIC/MLS affine C, advection, F <- (I + dt C) F
+  const c4 = 4 * inv * inv, xmin = 1.05, xmax = nx - 1.6, ymin = 1.05, ymax = NY - 1.6, vcl2 = VCLAMP * VCLAMP;
+  let vm = 0;
+  for (let p = 0; p < np; p++) {
+    const x = PX[p] * inv, y = PY[p] * inv;
+    const bx = (x - 0.5) | 0, by = (y - 0.5) | 0;
+    const fx = x - bx, fy = y - by;
+    const wx0 = 0.5 * (1.5 - fx) * (1.5 - fx), wx1 = 0.75 - (fx - 1) * (fx - 1), wx2 = 0.5 * (fx - 0.5) * (fx - 0.5);
+    const wy0 = 0.5 * (1.5 - fy) * (1.5 - fy), wy1 = 0.75 - (fy - 1) * (fy - 1), wy2 = 0.5 * (fy - 0.5) * (fy - 0.5);
+    const d0 = -fx * dx, d1 = (1 - fx) * dx, d2 = (2 - fx) * dx;
+    let ux = 0, uy = 0, b00 = 0, b01 = 0, b10 = 0, b11 = 0;
+    let k = by * nx + bx, dy = -fy * dx, wy = wy0;
+    for (let j = 0; j < 3; j++) {
+      const w0 = wx0 * wy, w1 = wx1 * wy, w2 = wx2 * wy;
+      const gx0 = GX[k] * w0, gx1 = GX[k + 1] * w1, gx2 = GX[k + 2] * w2;
+      const gy0 = GY[k] * w0, gy1 = GY[k + 1] * w1, gy2 = GY[k + 2] * w2;
+      const sx = gx0 + gx1 + gx2, sy = gy0 + gy1 + gy2;
+      b00 += gx0 * d0 + gx1 * d1 + gx2 * d2; b10 += gy0 * d0 + gy1 * d1 + gy2 * d2;
+      ux += sx; uy += sy; b01 += sx * dy; b11 += sy * dy;
+      k += nx; dy += dx; wy = j === 0 ? wy1 : wy2;
+    }
+    const sp = ux * ux + uy * uy;
+    if (!(sp <= vcl2)) {                                // clamp, and catch NaN velocities
+      if (sp > vcl2) { const s = VCLAMP / Math.sqrt(sp); ux *= s; uy *= s; } else { ux = 0; uy = 0; repairs++; }
+    }
+    if (sp > vm) vm = sp;
+    const q00 = c4 * b00, q01 = c4 * b01, q10 = c4 * b10, q11 = c4 * b11;
+    VX[p] = ux; VY[p] = uy; C00[p] = q00; C01[p] = q01; C10[p] = q10; C11[p] = q11;
+    let nxp = x + dt * ux * inv, nyp = y + dt * uy * inv;
+    if (!(nxp > xmin)) nxp = xmin; else if (nxp > xmax) nxp = xmax;   // !(a > b) also catches NaN
+    if (!(nyp > ymin)) nyp = ymin; else if (nyp > ymax) nyp = ymax;
+    PX[p] = nxp * dx; PY[p] = nyp * dx;
+    const o00 = F00[p], o01 = F01[p], o10 = F10[p], o11 = F11[p];
+    const a00 = 1 + dt * q00, a01 = dt * q01, a10 = dt * q10, a11 = 1 + dt * q11;
+    F00[p] = a00 * o00 + a01 * o10; F01[p] = a00 * o01 + a01 * o11; F10[p] = a10 * o00 + a11 * o10; F11[p] = a10 * o01 + a11 * o11;
+  }
+  vmax = Math.sqrt(vm);
+  plastic();
+}
+
+// SVD + Drucker-Prager return mapping (Klar 2016 Alg. 2, d = 2, Hencky strain) + Kirchhoff stress.
+function plastic() {
+  const np = n, lam = LAM, mu2 = 2 * MU, ka = KA, trw = TRAPEX_WET, qc = QC, epc = EPSC, divc = -DIVC, CA = c00, CD = c11, KC = kcA, krel = KREL;
+  const F00 = f00, F01 = f01, F10 = f10, F11 = f11, T00 = t00, T01 = t01, T11 = t11;
+  const VC = vcA, Q = qA, MULT = mult, WET = wetA;
+  let rep = 0;
+  for (let p = 0; p < np; p++) {
+    const a = F00[p], b = F01[p], c = F10[p], d = F11[p];
+    // --- 2x2 SVD (polar + Jacobi): F = U diag(S1,S2) V^T, V = [[cv, sv], [-sv, cv]]
+    const hx = a + d, hy = c - b, hh = Math.sqrt(hx * hx + hy * hy);
+    let cr = 1, sr = 0; if (hh > 1e-12) { const ih = 1 / hh; cr = hx * ih; sr = hy * ih; }
+    const s00 = cr * a + sr * c, s01 = cr * b + sr * d, s11 = -sr * b + cr * d;
+    let cv = 1, sv = 0, S1 = s00, S2 = s11;
+    if (s01 > 1e-7 || s01 < -1e-7) {
+      const tao = 0.5 * (s00 - s11), w = Math.sqrt(tao * tao + s01 * s01);
+      const t = tao > 0 ? s01 / (tao + w) : s01 / (tao - w);
+      cv = 1 / Math.sqrt(t * t + 1); sv = -t * cv;
+      const cs = 2 * cv * sv * s01, cc = cv * cv, ss = sv * sv;
+      S1 = cc * s00 - cs + ss * s11;
+      S2 = ss * s00 + cs + cc * s11;
+    }
+    const U00 = cr * cv + sr * sv, U01 = cr * sv - sr * cv, U10 = sr * cv - cr * sv, U11 = sr * sv + cr * cv;
+    // --- return mapping in log strain, with the volume-correction term vc (Tampubolon 2017)
+    const ss1 = S1 > 1e-4 ? S1 : 1e-4, ss2 = S2 > 1e-4 ? S2 : 1e-4;
+    const l1 = flog(ss1), l2 = flog(ss2);
+    const vc = VC[p];
+    let e1 = l1 + 0.5 * vc, e2 = l2 + 0.5 * vc, n1 = ss1, n2 = ss2;
+    let apex = 0;
+    const tr = e1 + e2;
+    if (WET[p] !== 0) { const q = Q[p]; if (q < qc) apex = trw * MULT[p] * (1 - q / qc); }
+    let changed = vc !== 0;
+    if (tr >= apex) {                                   // case II: tension past the apex
+      if (apex > 0) Q[p] += tr - apex;
+      e1 = 0.5 * apex; e2 = e1; changed = true;
+    } else {
+      const m = 0.5 * tr, h1 = e1 - m, h2 = e2 - m, hn = Math.sqrt(h1 * h1 + h2 * h2);
+      const dg = hn + ka * (tr - apex);
+      if (dg > 0) { const s = dg / hn; e1 -= s * h1; e2 -= s * h2; changed = true; }   // case III
+    }
+    let vcn = vc + (l1 + l2) - (e1 + e2);
+    if (epc > 0 && e1 + e2 < -epc && CA[p] + CD[p] < divc) {                    // impact compaction: volume squeezed past epc is lost, not stored
+      const sh = 0.5 * (-epc - (e1 + e2)); e1 += sh; e2 += sh; vcn = 0; changed = true;
+      if (krel > 0) KC[p] += 2 * sh;
+    } else if (krel > 0) {                               // give the squeezed-out volume back slowly (no bounce, no volume loss)
+      const k = KC[p];
+      if (k > 1e-6) { const r = k * krel; KC[p] = k - r; e1 -= 0.5 * r; e2 -= 0.5 * r; changed = true; }
+    }
+    if (changed) { VC[p] = vcn; n1 = fexp(e1); n2 = fexp(e2); }
+    const m1 = n1 * cv, m2 = n2 * sv, m3 = n1 * sv, m4 = n2 * cv;
+    const nf00 = U00 * m1 + U01 * m2, nf01 = -U00 * m3 + U01 * m4;
+    const nf10 = U10 * m1 + U11 * m2, nf11 = -U10 * m3 + U11 * m4;
+    const tl = lam * (e1 + e2), k1 = mu2 * e1 + tl, k2 = mu2 * e2 + tl;
+    const ta = U00 * U00 * k1 + U01 * U01 * k2, tb = U00 * U10 * k1 + U01 * U11 * k2, tc = U10 * U10 * k1 + U11 * U11 * k2;
+    const chk = nf00 + nf01 + nf10 + nf11 + ta + tb + tc;
+    if (chk - chk !== 0) { rep++; resetP(p); continue; }   // NaN or Inf: count it and reset the particle's state
+    F00[p] = nf00; F01[p] = nf01; F10[p] = nf10; F11[p] = nf11; T00[p] = ta; T01[p] = tb; T11[p] = tc;
+  }
+  if (rep) repairs += rep;
+}
+
+// 2x2 SVD via polar decomposition + symmetric Jacobi rotation. F = U diag(s1,s2) V^T, det U = det V = 1.
+// reference copy used by the self-test; the solver inlines the same maths in substep()
+let U00, U01, U10, U11, V00, V01, V10, V11, S1, S2;
+function svd2(a, b, c, d) {
+  const x = a + d, y = c - b, h = Math.sqrt(x * x + y * y);
+  let cr = 1, sr = 0; if (h > 1e-12) { cr = x / h; sr = y / h; }
+  const s00 = cr * a + sr * c, s01 = cr * b + sr * d, s11 = -sr * b + cr * d;
+  let cv = 1, sv = 0;
+  if (Math.abs(s01) < 1e-7) { S1 = s00; S2 = s11; }
+  else {
+    const tao = 0.5 * (s00 - s11), w = Math.sqrt(tao * tao + s01 * s01);
+    const t = tao > 0 ? s01 / (tao + w) : s01 / (tao - w);
+    cv = 1 / Math.sqrt(t * t + 1); sv = -t * cv;
+    S1 = cv * cv * s00 - 2 * cv * sv * s01 + sv * sv * s11;
+    S2 = sv * sv * s00 + 2 * cv * sv * s01 + cv * cv * s11;
+  }
+  V00 = cv; V01 = sv; V10 = -sv; V11 = cv;
+  U00 = cr * cv + sr * sv; U01 = cr * sv - sr * cv; U10 = sr * cv - cr * sv; U11 = sr * sv + cr * cv;
+}
+function selftest() {
+  let maxRec = 0, maxOrt = 0;
+  for (let t = 0; t < 20000; t++) {
+    const a = 1 + (rand() - 0.5) * 1.2, b = (rand() - 0.5) * 1.2, c = (rand() - 0.5) * 1.2, d = 1 + (rand() - 0.5) * 1.2;
+    svd2(a, b, c, d);
+    const r00 = U00 * S1 * V00 + U01 * S2 * V01, r01 = U00 * S1 * V10 + U01 * S2 * V11;
+    const r10 = U10 * S1 * V00 + U11 * S2 * V01, r11 = U10 * S1 * V10 + U11 * S2 * V11;
+    maxRec = Math.max(maxRec, Math.abs(r00 - a), Math.abs(r01 - b), Math.abs(r10 - c), Math.abs(r11 - d));
+    maxOrt = Math.max(maxOrt, Math.abs(U00 * U00 + U10 * U10 - 1), Math.abs(U00 * U01 + U10 * U11), Math.abs(V00 * V01 + V10 * V11),
+      Math.abs(U00 * U11 - U01 * U10 - 1), Math.abs(V00 * V11 - V01 * V10 - 1));
+  }
+  return { maxRec, maxOrt };
+}
+
+function step(dt) {
+  const t0 = performance.now();
+  const dtEl = CFL_EL * DX / CP;
+  const dtV = vmax > 1e-6 ? CFL_V * DX / vmax : Infinity;
+  const h0 = Math.min(dtEl, dtV);
+  let nsub = Math.ceil(dt / h0), h = dt / nsub; slow = false;
+  if (nsub > MAXSUB) { nsub = MAXSUB; h = h0; slow = true; }
+  for (let s = 0; s < nsub; s++) substep(h);
+  simTime += nsub * h;
+  lastMs = performance.now() - t0; lastSub = nsub;
+  if (n >= 1000) { const v = lastMs / (nsub * n); perPS = perPS === 0 ? v : perPS * 0.9 + v * 0.1; }   // ms per particle-substep
+}
+
+onmessage = (ev) => {
+  const m = ev.data;
+  if (m.type === 'init') { if (m.ppc) PPC = m.ppc; if (m.mat) setMat(m.mat[0], m.mat[1], m.mat[2], m.mat[3]); init(m.nx, m.ny); cap = Math.min(MAXP, m.cap); postMessage({ type: 'ready', dx: DX, cp: CP, dtEl: CFL_EL * DX / CP, sub60: Math.ceil((1 / 60) / (CFL_EL * DX / CP)) }); return; }
+  if (m.type === 'cfl') { CFL_EL = m.el; return; }
+  if (m.type === 'opts') { for (const k of ['visc', 'viscE', 'epsc', 'divc', 'krel']) if (m[k] != null) { if (k === 'visc') VISC = m[k]; else if (k === 'viscE') VISCE = m[k]; else if (k === 'epsc') EPSC = m[k]; else if (k === 'divc') DIVC = m[k]; else KREL = m[k]; } if (m.mat) setMat(m.mat[0], m.mat[1], m.mat[2], m.mat[3]); return; }
+  if (m.type === 'selftest') { postMessage({ type: 'selftest', r: selftest() }); return; }
+  if (m.type === 'clear') { n = 0; solid.fill(0); buildBC(); solidVer++; vmax = 0; return; }
+  if (m.type === 'cap') { cap = Math.min(MAXP, m.cap | 0); return; }   // the page sizes the cap from its frame times
+  if (m.type !== 'step') return;
+  let full = false, solidCh = false;
+  const cmds = m.cmds;
+  let lists = false;                                   // cell lists are rebuilt after any erase (it reorders particles)
+  for (const c of cmds) {
+    if (c.t === 'sand') { if (!lists) { buildCounts(); lists = true; } full = stampSand(c.x, c.y, c.r, c.wet, c.hold) || full; }
+    else if (c.t === 'erase') { solidCh = erase(c.x, c.y, c.r) || solidCh; lists = false; }
+    else if (c.t === 'wall') solidCh = wall(c.x, c.y, c.r) || solidCh;
+  }
+  if (solidCh) { buildBC(); solidVer++; for (let p = 0; p < n; p++) pushOut(p); }
+  if (!m.paused && n > 0 && m.dt > 0) step(m.dt); else { lastMs = 0; lastSub = 0; }
+  const opx = px.slice(0, n), opy = py.slice(0, n), oc = new Uint8Array(n);
+  for (let p = 0; p < n; p++) oc[p] = col[p] | (wetA[p] << 7);
+  const msg = { type: 'state', n, px: opx, py: opy, code: oc, cap, full, ms: lastMs, nsub: lastSub, perPS, slow, vmax, repairs, simTime };
+  const tr = [opx.buffer, opy.buffer, oc.buffer];
+  if (solidVer !== solidSent) { const s = solid.slice(); msg.solid = s; tr.push(s.buffer); solidSent = solidVer; }
+  postMessage(msg, tr);
+};
+</script>
+
+<script>
+(() => {
+  'use strict';
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  // dx is fixed at 1.5625 cm everywhere, so the physics is the same on every screen. A phone gets a 64-cell box
+  // (1 m wide) so a few thousand grains fill a good part of it; a desktop gets 128 cells (2 m).
+  const NX = coarse ? 64 : 128, DX = 1 / 64, INV = 64, PPC = 2;
+  // Particle cap: start values, then sized every 0.5 s from measured frame times (see sizeCap).
+  const CAP0 = coarse ? 4000 : 8000, CAP_MIN = coarse ? 2000 : 3000, CAP_MAX = coarse ? 14000 : 60000;
+  const BUDGET = coarse ? 9 : 11;          // worker ms per frame at rest (it runs beside the render, inside 16.7 ms)
+  const PIX_MAX = coarse ? 520000 : 1000000;
+  const canvas = document.getElementById('sand'), ctx = canvas.getContext('2d', { alpha: false });
+  const stage = document.getElementById('stage'), hint = document.getElementById('hint'), fullEl = document.getElementById('full');
+  const $ = (id) => document.getElementById(id);
+  let NY = 0, R = 4, W = 0, H = 0, img, buf32, mask, grain, staticLayer, solid = null;
+  let occ, tmp, lightC, colI, colF, rowJ, rowF, discOff, discG, discN, discPad = 0;
+  let worker, busy = false, last = null, fresh = false, paused = false, info = null;
+  let tool = 'sand', wet = false, brush = 6, cap = CAP0;
+  const queue = [], pointers = new Map();
+  let frames = 0, fpsT = performance.now(), fps = 60, hinted = false, renderMs = 0, slowChecks = 0;
+
+  // ---------- colours ----------
+  // 256 grain colours (dry and wet), indexed by a per-pixel hash that moves with each particle: mostly quartz
+  // and feldspar tans, some rusty grains, a few dark heavy minerals and white shell.
+  const PAL = [new Float32Array(768), new Float32Array(768)];
+  function h1(i) { let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+  function buildPalette() {
+    const lit = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sand-lit')) || 1;
+    for (let i = 0; i < 256; i++) {
+      const u = h1(i), v = 0.9 + 0.2 * h1(i + 977);
+      let c;
+      if (u < 0.62) c = [214, 191, 152];          // quartz
+      else if (u < 0.82) c = [224, 184, 138];     // warm feldspar
+      else if (u < 0.9) c = [181, 133, 92];       // iron-stained
+      else if (u < 0.96) c = [104, 92, 80];       // dark heavy minerals
+      else c = [240, 233, 218];                   // shell
+      const r = c[0] * v * lit, g = c[1] * v * lit, b = c[2] * v * lit;
+      PAL[0][i * 3] = r; PAL[0][i * 3 + 1] = g; PAL[0][i * 3 + 2] = b;
+      // wet: water fills the pores, so the same grains read darker and browner (less blue), not greener
+      PAL[1][i * 3] = r * 0.56 + 6; PAL[1][i * 3 + 1] = g * 0.47 + 3; PAL[1][i * 3 + 2] = b * 0.38;
+    }
+  }
+  function pack(r, g, b) { r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b; return (255 << 24) | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0); }
+  function hex(v) { v = v.trim(); if (v[0] !== '#') return [200, 200, 200]; if (v.length === 4) v = '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]; const n = parseInt(v.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function tok(name) { return hex(getComputedStyle(document.documentElement).getPropertyValue(name)); }
+  function h2(i, j) { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+  // sky gradient, floor, and walls (sandstone, smooth outline from the bilinear solid-node field)
+  function buildStatic() {
+    if (!W) return;
+    buildPalette();
+    const a = tok('--sky-a'), b = tok('--sky-b'), fl = tok('--floor'), rk = tok('--rock');
+    staticLayer = new Uint32Array(W * H);
+    const floorTop = H - Math.round(2.2 * R);
+    for (let y = 0; y < H; y++) {
+      const t = Math.pow(y / H, 1.3);
+      const row = pack(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+      staticLayer.fill(row, y * W, y * W + W);
+    }
+    for (let y = floorTop; y < H; y++) for (let x = 0; x < W; x++) {
+      const nz = (0.9 + 0.2 * h2(x, y)) * (y === floorTop ? 1.12 : 1);
+      staticLayer[y * W + x] = pack(fl[0] * nz, fl[1] * nz, fl[2] * nz);
+    }
+    if (!solid) return;
+    let i0 = NX, i1 = -1, j0 = NY, j1 = -1;
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) if (solid[j * NX + i]) { if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+    if (i1 < 0) return;
+    // smoothed node field (3x3 binomial) so a wall's outline is rounded instead of a 45-degree staircase
+    const sm = new Float32Array(NX * NY), sb = new Float32Array(NX * NY);
+    for (let k = 0; k < NX * NY; k++) sm[k] = solid[k];
+    blur(sm, sb);
+    const S = (i, j) => (i < 0 || j < 0 || i >= NX || j >= NY) ? 0 : sm[j * NX + i];
+    const x0 = Math.max(0, (i0 - 1) * R), x1 = Math.min(W, (i1 + 1) * R + 1);
+    const y0 = Math.max(0, H - (j1 + 1) * R), y1 = Math.min(H, H - (j0 - 1) * R + 1);
+    for (let y = y0; y < y1; y++) {
+      const v = (H - y - 0.5) / R, jj = Math.floor(v), fy = v - jj;
+      for (let x = x0; x < x1; x++) {
+        const u = (x + 0.5) / R, ii = Math.floor(u), fx = u - ii;
+        const s00 = S(ii, jj), s10 = S(ii + 1, jj), s01 = S(ii, jj + 1), s11 = S(ii + 1, jj + 1);
+        const sv = (s00 * (1 - fx) + s10 * fx) * (1 - fy) + (s01 * (1 - fx) + s11 * fx) * fy;
+        if (sv < 0.42) continue;
+        const gx = ((s10 - s00) * (1 - fy) + (s11 - s01) * fy), gy = ((s01 - s00) * (1 - fx) + (s11 - s10) * fx);
+        const gl = Math.hypot(gx, gy), lit = gl > 0.05 ? (-gx * -0.5 + -gy * 0.866) / gl : 0;
+        const rim = sv < 0.52 ? 0.8 : 1;
+        const band = 0.93 + 0.07 * Math.sin(v * 1.9 + 1.4 * Math.sin(u * 0.23));
+        const nz = band * rim * (0.9 + 0.2 * h2(x, y)) * (1 + 0.14 * lit * Math.min(1, gl * 2));
+        staticLayer[y * W + x] = pack(rk[0] * nz, rk[1] * nz * 0.98, rk[2] * nz * 0.94);
+      }
+    }
+  }
+
+  // ---------- layout ----------
+  function layout() {
+    const r = stage.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return false;
+    if (!NY) {
+      NY = Math.max(48, Math.min(Math.round(NX * (coarse ? 1.6 : 1.25)), Math.round(NX * r.height / r.width)));
+      const s = Math.min(r.width / NX, r.height / NY), dpr = window.devicePixelRatio || 1;
+      // canvas pixels per cell: one per device pixel where the pixel budget allows (no upscaling on desktop)
+      R = Math.max(3, Math.min(Math.ceil(s * dpr), Math.floor(Math.sqrt(PIX_MAX / (NX * NY)))));
+      W = NX * R; H = NY * R;
+      canvas.width = W; canvas.height = H;
+      img = ctx.createImageData(W, H); buf32 = new Uint32Array(img.data.buffer);
+      mask = new Uint8Array(W * H); grain = new Uint8Array(W * H);
+      occ = new Float32Array(NX * NY); tmp = new Float32Array(NX * NY); lightC = new Float32Array(NX * NY);
+      colI = new Int32Array(W); colF = new Float32Array(W); rowJ = new Int32Array(H); rowF = new Float32Array(H);
+      for (let x = 0; x < W; x++) { const c = Math.min(NX - 1.001, Math.max(0, (x + 0.5) / R - 0.5)); colI[x] = c | 0; colF[x] = c - (c | 0); }
+      for (let y = 0; y < H; y++) { const c = Math.min(NY - 1.001, Math.max(0, (H - y - 0.5) / R - 0.5)); rowJ[y] = c | 0; rowF[y] = c - (c | 0); }
+      // grain discs: pixel offsets sorted by distance, with a fixed per-pixel hash each particle XORs with its own
+      // byte. Packed sand uses the first discN[0] offsets (radius 0.72 cell); a lone flying grain only discN[1] (0.4)
+      const rs = 0.72 * R, ri = Math.ceil(rs), pts = [];
+      for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) {
+        const d2 = (dx + 0.5) * (dx + 0.5) + (dy + 0.5) * (dy + 0.5);
+        if (d2 <= rs * rs) pts.push([d2, dy * W + dx, Math.imul(((dx + 32) << 8) ^ (dy + 32), 0x9E3779B1) >>> 24]);
+      }
+      pts.sort((a, b) => a[0] - b[0]);
+      discOff = Int32Array.from(pts, (q) => q[1]); discG = Uint8Array.from(pts, (q) => q[2]); discPad = (ri + 1) * W;
+      const rsm = Math.max(1, 0.4 * R);
+      discN = [pts.length, Math.max(1, pts.filter((q) => q[0] <= rsm * rsm).length)];
+      buildStatic();
+    }
+    const s = Math.min(r.width / NX, r.height / NY);
+    canvas.style.width = Math.floor(NX * s) + 'px'; canvas.style.height = Math.floor(NY * s) + 'px';
+    return true;
+  }
+
+  // ---------- render ----------
+  // 1) cell occupancy, blurred twice -> smooth lighting field (sun from the upper left, soft occlusion inside);
+  // 2) each particle splats a soft-edged disc of per-pixel grain hashes that travel with it;
+  // 3) covered pixels = grain colour x bilinear light. No per-column depth, so no vertical streaks.
+  function blur(a, b) {      // [1 2 1]^2 / 16, a -> a (b scratch)
+    for (let j = 0; j < NY; j++) { const o = j * NX; for (let i = 0; i < NX; i++) { const l = i > 0 ? a[o + i - 1] : a[o + i], r = i < NX - 1 ? a[o + i + 1] : a[o + i]; b[o + i] = 0.25 * (l + r) + 0.5 * a[o + i]; } }
+    for (let j = 0; j < NY; j++) { const o = j * NX, d = j > 0 ? -NX : 0, u = j < NY - 1 ? NX : 0; for (let i = 0; i < NX; i++) a[o + i] = 0.25 * (b[o + i + d] + b[o + i + u]) + 0.5 * b[o + i]; }
+  }
+  const LX = -0.5, LY = 0.866;
+  function render() {
+    if (!buf32) return;
+    const t0 = performance.now();
+    buf32.set(staticLayer);
+    if (last && last.n) {
+      const n = last.n, X = last.px, Y = last.py, C = last.code;
+      occ.fill(0);
+      for (let p = 0; p < n; p++) {
+        const cx = X[p] * INV - 0.5, cy = Y[p] * INV - 0.5, i = cx | 0, j = cy | 0, fx = cx - i, fy = cy - j, k = j * NX + i;
+        if (i < 0 || j < 0 || i >= NX - 1 || j >= NY - 1) continue;
+        occ[k] += (1 - fx) * (1 - fy) * 0.5; occ[k + 1] += fx * (1 - fy) * 0.5; occ[k + NX] += (1 - fx) * fy * 0.5; occ[k + NX + 1] += fx * fy * 0.5;
+      }
+      blur(occ, tmp);
+      lightC.set(occ); blur(lightC, tmp);              // wider blur: how far inside the sand a cell is
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const k = j * NX + i;
+        const gx = (i > 0 && i < NX - 1) ? 0.5 * (occ[k + 1] - occ[k - 1]) : 0, gy = (j > 0 && j < NY - 1) ? 0.5 * (occ[k + NX] - occ[k - NX]) : 0;
+        // shade only near the free surface (wide-blur occupancy below ~0.95): density ripples inside a pile
+        // must not show as dark blotches
+        const sf = lightC[k] < 0.5 ? 1 : lightC[k] > 0.95 ? 0 : (0.95 - lightC[k]) / 0.45;
+        const g = Math.sqrt(gx * gx + gy * gy), e = (g * 2.2 > 1 ? 1 : g * 2.2) * sf;
+        const dot = g > 1e-4 ? -(gx * LX + gy * LY) / g : 0;
+        lightC[k] = 1 + e * (0.24 * dot - 0.02);
+      }
+      mask.fill(0);
+      // particles stay >= 1.05 cells inside the box, so a 0.72-cell disc never leaves the canvas
+      const sc = INV * R, nBig = discN[0], nSmall = discN[1], DO = discOff, DG = discG, lim = W * H;
+      for (let p = 0; p < n; p++) {
+        const c = C[p], m = (c >> 7) + 1, s8 = Math.imul((c & 127) + (p << 7), 0x01000193) >>> 24;
+        const base = ((H - Y[p] * sc) | 0) * W + ((X[p] * sc) | 0);
+        if (base < discPad || base >= lim - discPad) continue;
+        const no = occ[((Y[p] * INV) | 0) * NX + ((X[p] * INV) | 0)] < 0.22 ? nSmall : nBig;
+        for (let o = 0; o < no; o++) { const k = base + DO[o]; mask[k] = m; grain[k] = DG[o] ^ s8; }
+      }
+      const P0 = PAL[0], P1 = PAL[1], LC = lightC, OC = occ;
+      for (let y = 0; y < H; y++) {
+        const row = y * W, j = rowJ[y], fy = rowF[y], o0 = j * NX, o1 = o0 + NX;
+        for (let x = 0; x < W; x++) {
+          const m = mask[row + x]; if (m === 0) continue;
+          const i = colI[x], fx = colF[x];
+          const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+          const L = LC[o0 + i] * w00 + LC[o0 + i + 1] * w10 + LC[o1 + i] * w01 + LC[o1 + i + 1] * w11;
+          const P = m === 1 ? P0 : P1, q = grain[row + x] * 3;
+          let r = P[q] * L, g = P[q + 1] * L, b = P[q + 2] * L;
+          // thin edges (low local occupancy) fade toward the background, so a pile's rim is soft, not scalloped
+          const o = OC[o0 + i] * w00 + OC[o0 + i + 1] * w10 + OC[o1 + i] * w01 + OC[o1 + i + 1] * w11;
+          if (o < 0.4) {
+            const a = 0.45 + 1.375 * o, bg = buf32[row + x];
+            r = r * a + (bg & 255) * (1 - a); g = g * a + ((bg >> 8) & 255) * (1 - a); b = b * a + ((bg >> 16) & 255) * (1 - a);
+          }
+          buf32[row + x] = pack(r, g, b);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const dt = performance.now() - t0; renderMs = renderMs ? renderMs * 0.9 + dt * 0.1 : dt;
+  }
+
+  // ---------- worker ----------
+  function startWorker() {
+    const src = document.getElementById('worker-src').textContent;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    worker.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.type === 'state') {
+        last = m; busy = false; fresh = true; frames++;
+        if (performance.now() - lastPost > 16) postStep();   // behind: keep the worker busy instead of waiting a frame
+        if (m.solid) { solid = m.solid; buildStatic(); }
+        api.stats = { n: m.n, cap: m.cap, ms: m.ms, nsub: m.nsub, perPS: m.perPS, vmax: m.vmax, repairs: m.repairs, simTime: m.simTime, full: m.full, renderMs };
+        updateReadout(m);
+      } else if (m.type === 'ready') { api.info = info = m; }
+      else if (m.type === 'selftest') { api.selftest = m.r; }
+    };
+    worker.onerror = (e) => { api.error = String(e.message || e); };
+    worker.postMessage({ type: 'init', nx: NX, ny: NY, ppc: PPC, cap: CAP0 });
+  }
+  const countEl = $('count'), countW = $('countw'), fpsW = $('fpsw'), capEl = $('cap'), fpsEl = $('fps'), slowEl = $('slow');
+  let lastCount = -1, lastCap = -1, fullT = 0;
+  function updateReadout(m) {
+    if (m.n !== lastCount) { countEl.textContent = m.n.toLocaleString('en-US'); lastCount = m.n; }
+    if (m.cap !== lastCap) { capEl.textContent = m.cap.toLocaleString('en-US'); lastCap = m.cap; }
+    countW.classList.toggle('warn', m.n >= m.cap - 50);
+    if (m.full) { fullEl.classList.add('on'); clearTimeout(fullT); fullT = setTimeout(() => fullEl.classList.remove('on'), 2500); }
+  }
+  // Particle cap from measured frame times: the most grains whose resting step (sub60 substeps) fits BUDGET ms,
+  // lowered to the current count while frames are slow at rest. Brush range follows the cap.
+  function sizeCap() {
+    const st = api.stats;
+    if (!st || !info || !(st.perPS > 0)) return;
+    let c = BUDGET / (st.perPS * info.sub60);
+    const atRest = st.vmax < 0.5;
+    if (!paused && fps < 50 && atRest && st.n > 1000) { if (++slowChecks >= 2) c = Math.min(c, st.n * fps / 60); } else slowChecks = 0;
+    c = Math.max(CAP_MIN, Math.min(CAP_MAX, Math.floor(c / 250) * 250));
+    if (c !== cap) { cap = c; worker.postMessage({ type: 'cap', cap }); }
+    const bmax = Math.max(4, Math.min(12, Math.floor(Math.sqrt(cap / (12 * Math.PI)))));
+    const sl = $('size'); if (+sl.max !== bmax) { sl.max = bmax; if (brush > bmax) { sl.value = bmax; setBrush(bmax); } }
+  }
+
+  // fixed 1/60 s of simulated time per step: if the worker falls behind, the sand runs in slow motion instead of
+  // taking longer steps that cost more substeps (the old spiral). At most one step per display frame when keeping up.
+  let lastPost = 0;
+  function postStep() { busy = true; lastPost = performance.now(); worker.postMessage({ type: 'step', dt: 1 / 60, paused, cmds: queue.splice(0, 400) }); }
+  let timerMode = false;          // test hook: drive frames from a timer when rAF is paused (hidden test pane)
+  function frame(now) { requestAnimationFrame(frame); if (!timerMode) tick(now); }
+  function tick(now) {
+    if (!worker) return;
+    // a still finger keeps pouring dry sand; wet sand is drawn, not poured (one clod per touch, more as you move)
+    for (const pt of pointers.values()) if (tool !== 'sand' || !wet) stamp(pt.x, pt.y, true);
+    if (!busy) postStep();
+    if (fresh) { fresh = false; render(); }
+    if (now - fpsT > 500) {
+      fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; api.fps = fps;
+      fpsEl.textContent = paused ? '–' : fps.toFixed(0);
+      slowEl.hidden = paused || fps >= 50; fpsW.classList.toggle('warn', !slowEl.hidden);
+      sizeCap();
+    }
+  }
+
+  // ---------- input ----------
+  function toSim(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * NX * DX, y: (1 - (e.clientY - r.top) / r.height) * NY * DX };
+  }
+  function brushR() { return brush * DX; }
+  // a held finger pours a thin stream (half the brush): lumps the size of the brush flatten a heap's top
+  function stamp(x, y, hold) {
+    const r = hold && tool === 'sand' ? Math.max(2, brush * 0.5) * DX : brushR();
+    queue.push({ t: tool, x, y, r, wet, hold: !!hold }); if (queue.length > 2000) queue.splice(0, queue.length - 2000);
+  }
+  function strokeTo(pt, x, y) {
+    const r = brushR(), dx = x - pt.x, dy = y - pt.y, d = Math.hypot(dx, dy), stepL = Math.max(r * 0.5, DX);
+    if (d < stepL * 0.5) return;               // tiny jitter of a resting finger is a hold, not a stroke
+    const k = Math.min(64, Math.floor(d / stepL));
+    for (let i = 1; i <= k; i++) stamp(pt.x + dx * i / (k + 1), pt.y + dy * i / (k + 1));
+    pt.x = x; pt.y = y; stamp(x, y);
+  }
+  function hideHint() { if (!hinted) { hinted = true; hint.classList.add('gone'); } }
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    hideHint();
+    const p = toSim(e); pointers.set(e.pointerId, p); stamp(p.x, p.y);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const pt = pointers.get(e.pointerId); if (!pt) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ce of (evs.length ? evs : [e])) { const p = toSim(ce); strokeTo(pt, p.x, p.y); }
+  });
+  const up = (e) => { pointers.delete(e.pointerId); };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function setTool(t) {
+    tool = t;
+    for (const id of ['sand', 'wall', 'erase']) $('t-' + id).setAttribute('aria-pressed', String(id === t));
+  }
+  function setWet(v) { wet = v; const b = $('wet'); b.setAttribute('aria-pressed', String(v)); b.textContent = v ? 'Wet' : 'Dry'; }
+  function setPaused(v) { paused = v; const b = $('pause'); b.setAttribute('aria-pressed', String(v)); b.textContent = v ? 'Play' : 'Pause'; fpsEl.textContent = v ? '–' : fps.toFixed(0); }
+  function setBrush(v) { brush = v; $('sizel').textContent = 'Brush ' + Math.round(2 * v * DX * 100) + ' cm'; }
+  $('t-sand').onclick = () => setTool('sand'); $('t-wall').onclick = () => setTool('wall'); $('t-erase').onclick = () => setTool('erase');
+  $('wet').onclick = () => setWet(!wet);
+  $('pause').onclick = () => setPaused(!paused);
+  $('size').oninput = (e) => setBrush(+e.target.value);
+  let armT = 0;
+  const clearB = $('clear');
+  function disarm() { clearB.classList.remove('arm'); clearB.textContent = 'Clear'; armT = 0; }
+  clearB.onclick = () => {
+    if (!armT) { clearB.classList.add('arm'); clearB.textContent = 'Sure?'; armT = setTimeout(disarm, 2500); return; }
+    clearTimeout(armT); disarm(); queue.length = 0; worker.postMessage({ type: 'clear' });
+    hinted = false; hint.classList.remove('gone'); fullEl.classList.remove('on');
+  };
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' && e.key !== ' ') return;
+    if (e.key === 's' || e.key === 'S') setTool('sand');
+    else if (e.key === 'w' || e.key === 'W') setTool('wall');
+    else if (e.key === 'e' || e.key === 'E') setTool('erase');
+    else if (e.key === 'd' || e.key === 'D') setWet(!wet);
+    else if (e.key === ' ' && e.target === document.body) { e.preventDefault(); setPaused(!paused); }
+  });
+  setBrush(brush);
+
+  // theme changes repaint the sky and the grain palette
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { buildStatic(); fresh = true; });
+  new MutationObserver(() => { buildStatic(); fresh = true; }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  addEventListener('resize', layout);
+  if (window.ResizeObserver) new ResizeObserver(() => layout()).observe(stage);   // header or toolbar reflow
+
+  // test / debug handle
+  const api = window.__sand = {
+    NX, DX, get NY() { return NY; }, get R() { return R; }, stats: null, fps: 0, info: null,
+    snapshot() { return last ? { n: last.n, px: Array.from(last.px), py: Array.from(last.py), code: Array.from(last.code) } : null; },
+    post(m) { worker.postMessage(m); }, setTool, setWet, setPaused, setBrush,
+    stamp(t, x, y, r, w, hold) { queue.push({ t, x, y, r, wet: !!w, hold: !!hold }); },
+    useTimer() { if (timerMode) return; timerMode = true; let next = performance.now(); const t = () => { tick(performance.now()); next += 1000 / 60; const now = performance.now(); if (next < now - 50) next = now; setTimeout(t, Math.max(0, next - now)); }; t(); }
+  };
+
+  function boot() {
+    if (!layout()) { requestAnimationFrame(boot); return; }
+    startWorker();
+    requestAnimationFrame(frame);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

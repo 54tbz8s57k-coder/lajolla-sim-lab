@@ -1,0 +1,14 @@
+La Jolla Sim Lab - notices
+
+Wave data: CDIP / Scripps Institution of Oceanography (Coastal Data Information Program).
+The Water1 Wave Preview and the Shores Walk surf use CDIP buoy records as wave boundary data.
+
+Some pages include third-party assets credited in place. Examples:
+- Ray vs Path Tracing and Lab: reference scenes and renders from Benedikt Bitterli, Rendering Resources (CC0).
+- Shores Walk: buildings (c) OpenStreetMap contributors and Microsoft, ODbL 1.0; lidar USGS 3DEP; imagery NOAA NGS ERI.
+  Sound clips are openly licensed recordings; each clip's author, licence and source are listed in
+  shores-walk/walk/audio/clips.json. CC BY-SA clips keep that licence.
+- Cove Surge: neighbour-search method from Fernandez-Fernandez et al. 2022.
+- Fonts are loaded from Google Fonts where a page uses them.
+
+No personal photos, video or audio of the project's author are included.

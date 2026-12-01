@@ -1,0 +1,103 @@
+{
+ "epsg": 26911,
+ "x0": 470528,
+ "y1": 3639808,
+ "size": 8192,
+ "levels": [
+  {
+   "level": 0,
+   "res": 1,
+   "tiles": 32
+  },
+  {
+   "level": 1,
+   "res": 2,
+   "tiles": 16
+  },
+  {
+   "level": 2,
+   "res": 4,
+   "tiles": 8
+  },
+  {
+   "level": 3,
+   "res": 8,
+   "tiles": 4
+  },
+  {
+   "level": 4,
+   "res": 16,
+   "tiles": 2
+  }
+ ],
+ "tile": 256,
+ "hScale": 0.02,
+ "hOffset": -700,
+ "biomeSize": 2048,
+ "biomeRes": 4.0,
+ "kelpClasses": {
+  "2": "2 - 3 years",
+  "1": "Less than 2 years",
+  "0": "Less than 2 years",
+  "3": "3 - 4 years",
+  "4": "4 - 5 years",
+  "5": "5 - 7 years",
+  "6": "5 - 7 years",
+  "7": "7 - 8 years",
+  "8": "8 - 9 years",
+  "9": "9 - 10 years",
+  "10": "10 - 12 years",
+  "11": "10 - 12 years",
+  "12": "12 - 13 years",
+  "13": "13 - 14 years",
+  "14": "14 - 15 years",
+  "15": "15 - 17 years",
+  "16": "15 - 17 years",
+  "18": "18 - 19 years",
+  "17": "17 - 18 years",
+  "20": "20 - 22 years",
+  "19": "19 - 20 years",
+  "21": "20 - 22 years"
+ },
+ "msl": 0.774,
+ "mllw": -0.058,
+ "heightDatum": "NAVD88",
+ "sources": {
+  "height": "USGS CoNED via NOAA 8658, tiles I_14 and I_15",
+  "biome": "CSMW San Diego Nearshore Habitat Mapping Program layers (substrate, kelp persistence, vegetation); licence unresolved"
+ },
+ "classes": {
+  "Sand": 1,
+  "Bedrock": 2,
+  "Mud": 3,
+  "Cobble": 4,
+  "Artificial Substrate": 5,
+  "Kelp Canopy Obscuring Seafloor": 6
+ },
+ "kelpPlants": {
+  "maxClass": 21,
+  "cellM": 4,
+  "settings": {
+   "10+ years": 121,
+   "5+ years": 60,
+   "any year": 1
+  },
+  "counts": {
+   "10+ years": 14369,
+   "5+ years": 57814,
+   "any year": 132172
+  },
+  "depthAll": [
+   11.238245964050293,
+   16.342971801757812,
+   22.303743362426758
+  ],
+  "rule": "rock or rock-probable, 5-25 m below MSL, inside CSMW canopy envelope",
+  "conditions": "CSMW persistence 1967-99; depth CoNED; positions procedural within the rule, seed 19670101",
+  "northRow": {
+   "10+ years": 4564,
+   "5+ years": 4344,
+   "any year": 4324
+  }
+ }
+}

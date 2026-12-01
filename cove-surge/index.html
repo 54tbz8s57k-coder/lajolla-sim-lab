@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cove Surge</title>
+<style>:root{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed sea with a chart-table instrument panel docked in one corner. */
+:root {
+  --ink: #e8efef; --dim: #9db0b3; --panel: rgba(9, 20, 25, .74); --line: rgba(190, 220, 225, .2);
+  --accent: #f0b35a; --ground: #0a1419;
+  --display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--ground); color: var(--ink); font: 13px/1.4 var(--mono); overflow: hidden; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#gl:active { cursor: grabbing; }
+#panel {
+  position: fixed; z-index: 2; width: 292px; max-width: calc(100vw - 32px);
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 32px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 3px;
+  padding-block: 12px; padding-inline: 14px; backdrop-filter: blur(10px);
+  display: grid; gap: 10px;
+}
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+h1 { font: 600 24px/1 var(--display); letter-spacing: .03em; margin: 0; text-transform: uppercase; }
+#collapse { background: none; border: 0; color: var(--dim); font: inherit; cursor: pointer; padding: 2px 4px; }
+#body { display: grid; gap: 10px; }
+#panel.closed #body { display: none; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; }
+.row label, .k { color: var(--dim); }
+.row output, .v { font-variant-numeric: tabular-nums; text-align: right; }
+input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; min-width: 0; }
+legend { color: var(--dim); padding: 0 0 4px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 2px; }
+.seg button { background: none; border: 0; color: var(--dim); font: inherit; font-size: 12px; padding: 5px 2px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed=true] { background: rgba(240, 179, 90, .16); color: var(--accent); }
+.act { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.act button, #rogue {
+  font: 600 16px/1 var(--display); letter-spacing: .05em; text-transform: uppercase;
+  padding: 8px 4px; border-radius: 2px; cursor: pointer; background: none; color: var(--ink); border: 1px solid var(--line);
+}
+#rogue { background: var(--accent); color: #1a1206; border-color: var(--accent); }
+#rogue:disabled { opacity: .55; cursor: default; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#stats { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 12px; }
+.note { color: var(--dim); font-size: 11px; margin: 0; }
+.note a { color: var(--ink); }
+#veil {
+  position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; text-align: center;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  font: 500 22px/1.25 var(--display); letter-spacing: .04em; color: var(--ink);
+  background: var(--ground); transition: opacity .9s; pointer-events: none;
+}
+#veil.gone { opacity: 0; }
+</style>
+
+<canvas id="gl" aria-label="Simulated waves crashing against a sea cliff. Drag to orbit, scroll to zoom."></canvas>
+<div id="veil">Filling the cove…</div>
+<aside id="panel">
+  <header><h1>Cove Surge</h1><button id="collapse" aria-expanded="true" aria-controls="body">hide</button></header>
+  <button id="rogue">Send a rogue wave</button>
+  <div id="body">
+    <div class="row"><label for="hs">Wave height</label><output id="hsv" for="hs"></output>
+      <input id="hs" type="range" min="0.4" max="3" step="0.1" value="2"></div>
+    <div class="row"><label for="per">Swell period</label><output id="perv" for="per"></output>
+      <input id="per" type="range" min="3.5" max="8" step="0.1" value="5.4"></div>
+    <fieldset><legend>Water particles</legend><div class="seg" id="res">
+      <button data-s="0.5" aria-pressed="true">Light</button><button data-s="0.4">Medium</button><button data-s="0.33">Heavy</button></div></fieldset>
+    <fieldset><legend>Neighbor search</legend><div class="seg" id="search">
+      <button data-m="octree" aria-pressed="true">Octree</button><button data-m="grid">Uniform grid</button></div></fieldset>
+    <div class="act">
+      <button id="tree" aria-pressed="false">Show octree</button>
+      <button id="pause" aria-pressed="false">Pause</button>
+    </div>
+    <div id="stats">
+      <span class="k">Particles</span><span class="v" id="sN">–</span>
+      <span class="k">Neighbor search</span><span class="v" id="sS">–</span>
+      <span class="k">SPH forces</span><span class="v" id="sF">–</span>
+      <span class="k">Octree leaves</span><span class="v" id="sL">–</span>
+      <span class="k">Particles per leaf</span><span class="v" id="sP">–</span>
+      <span class="k">Pairs tested per neighbor</span><span class="v" id="sC">–</span>
+      <span class="k">Search kernel</span><span class="v" id="sK">–</span>
+      <span class="k">Simulation speed</span><span class="v" id="sR">–</span>
+    </div>
+    <p class="note">Search method from <a href="https://animation.rwth-aachen.de/publication/0579" target="_blank" rel="noopener">Fernández-Fernández et al. 2022</a>, via <a href="https://youtu.be/O7q52WxYZN8" target="_blank" rel="noopener">Two Minute Papers</a>. Drag to orbit, scroll to zoom.</p>
+  </div>
+</aside>
+
+<script id="shared">
+// Terrain shared by the simulation and the renderer. Metres, z up, sea level at z = 0.
+const SCENE = { Lx: 36, Ly: 16, cy: 8, xp0: 1.5 };
+const nh = (x, y) => { let s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j;
+  const u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  const a = nh(i, j), b = nh(i + 1, j), c = nh(i, j + 1), d = nh(i + 1, j + 1);
+  return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+}
+function fbm(x, y, o) { let a = .5, s = 0; for (let k = 0; k < o; k++) { s += a * vnoise(x, y); x = x * 2.03 + 7.1; y = y * 2.03 + 3.3; a *= .5; } return s; }
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function terrainH(x, y) {
+  const v = y - SCENE.cy, n = fbm(x * .13 + 3, y * .13 + 9, 4), n2 = fbm(x * .4, y * .4, 3);
+  const bed = -3.6 + 2.7 * sstep(21, 32, x) + .2 * n;
+  const back = x - (33 - .055 * v * v) + n * 2.4 + n2 * .7;
+  const side = Math.abs(v) - 7.2 + n * 1.6 + n2 * .6;
+  const k = 2.5, h = Math.min(1, Math.max(0, .5 + .5 * (back - side) / k));
+  const s = side + (back - side) * h + k * h * (1 - h);
+  const far = sstep(-3, 3, v);
+  const cliffTop = 10.5 + 4 * sstep(-16, 8, x) * (.5 + .5 * far) - 16 * sstep(-14, -30, x);
+  const shelfTop = 1.5 + 9 * sstep(22, 31, x) - 6 * sstep(-6, -16, x);
+  let top = shelfTop + (cliffTop - shelfTop) * far + n * (1 + 1.8 * far) + n2 * .6;
+  top += Math.max(0, s - 2.2) * (.008 + .16 * far);
+  top = Math.round(top / 1.7) * 1.7 * .25 + top * .75;
+  const r = sstep(-.3, 2.2, s + n2 * .35);
+  let z = bed + (top - bed) * r;
+  const stacks = [[22, 12.4, 2.1, 7], [26.5, 4.4, 1.3, 2.8], [17.5, 5.2, .9, .4], [28.5, 11, 1.2, 1.4]];
+  for (const [sx, sy, rad, ht] of stacks) {
+    const q = Math.hypot(x - sx, (y - sy) * 1.15) / rad + n2 * .28;
+    if (q < 1.25) z = Math.max(z, bed + (ht + n2 * .6 - bed) * (1 - sstep(.72, 1.2, q)));
+  }
+  return z;
+}
+function waveSpec(hs, per) {
+  // Two close periods beat against each other, so swells arrive in sets as they do at sea.
+  const om1 = 2 * Math.PI / per, om2 = 2 * Math.PI / (per * 1.13), h = 3.6, g = 9.81;
+  const disp = om => { let k = om * om / g; for (let i = 0; i < 12; i++) k = om * om / (g * Math.tanh(k * h)); return k; };
+  const k1 = disp(om1), k2 = disp(om2);
+  const biesel = k => (Math.sinh(2 * k * h) + 2 * k * h) / (2 * (Math.cosh(2 * k * h) - 1));
+  const a = hs * .38;
+  return { om1, om2, k1, k2, a, s1: a * biesel(k1), s2: a * biesel(k2) };
+}
+</script>
+
+<script type="text/plain" id="sim">
+// ---------- SPH worker: weakly compressible solver on top of the octree neighbor search ----------
+let N = 0, s = .5, h, r, r2, dt, cs = 20, step = 0, simT = 0, spec, ramp = 0;
+let px, py, pz, vx, vy, vz, ax, ay, az, sx, sy, sz, rho, prs, foam, ids, code, tmpF, tmpI;
+let nlStart, nlCount, nl, nlCap, mem, heapX, heapY, heapZ, heapI, bytesX, bytesY, bytesZ, bytesI, lutPtr, nlPtr;
+let bfWasm = null, searchMode = "octree", wantLeaves = false, paused = false;
+let WT, FT, RB, tb = 2048, tbS, rbS, mass;
+let cellK, cellBeg, cellEnd, cellPool, leafBox = [], leafN = 0, leafSum = 0, tested = 0, found = 0;
+let gridHead, gridNext;
+let gh, ggx, ggy; const gRes = .25, gX0 = -3, gY0 = -3; let gW, gH;
+let tSearch = 0, tForce = 0, tSamples = 0, pulseT = -1e9, pulseA = 0;
+let hs = 2, per = 5.4, outFree = [], outN = 0, wall0 = 0, simT0 = 0, simAcc = 0;
+let meanZ = 0, meanZ0 = 0, ph1 = 0, ph2 = 0, S1 = 0, S2 = 0, xpCur = SCENE.xp0, vpCur = 0;
+let spray, sN = 0; const SPRAY = 60000;
+const LEAF_CAP = 1000, D_K = 1.5, ZSORT_EVERY = 10;
+const MX = new Int32Array(1024), MY = new Int32Array(1024), MZ = new Int32Array(1024);
+for (let i = 0; i < 1024; i++) { let m = 0; for (let b = 0; b < 10; b++) if (i >> b & 1) m |= 1 << 3 * b; MX[i] = m; MY[i] = m << 1; MZ[i] = m << 2; }
+
+function buildWasm(memory) {
+  // Hand-assembled Wasm SIMD128 for the paper's branchless conditional pushback (Listing 1):
+  // four distance tests per iteration, movemask -> lookup table -> permute -> store -> advance by popcount.
+  const leb = v => { const o = []; do { let b = v & 127; v >>>= 7; if (v) b |= 128; o.push(b); } while (v); return o; };
+  const sec = (id, c) => [id, ...leb(c.length), ...c];
+  const I32 = 0x7f, F32 = 0x7d, V128 = 0x7b;
+  const G = i => [0x20, i], S = i => [0x21, i], T = i => [0x22, i], simd = (op) => op < 128 ? [0xfd, op] : [0xfd, ...leb(op)];
+  const [pX, pY, pZ, pI, nB, qx, qy, qz, q2, self, dst, lut] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const [k, m, vx, vy, vz, v2, vs, d] = [12, 13, 14, 15, 16, 17, 18, 19];
+  const load = (base) => [...G(base), ...G(k), 0x6a, ...simd(0), 0, 0];
+  const axis = (base, vq) => [...load(base), ...G(vq), ...simd(0xe5), ...T(d), ...G(d), ...simd(0xe6)];
+  const body = [
+    ...G(qx), ...simd(0x13), ...S(vx), ...G(qy), ...simd(0x13), ...S(vy), ...G(qz), ...simd(0x13), ...S(vz),
+    ...G(q2), ...simd(0x13), ...S(v2), ...G(self), ...simd(0x11), ...S(vs),
+    0x03, 0x40,
+      ...axis(pX, vx), ...axis(pY, vy), ...simd(0xe4), ...axis(pZ, vz), ...simd(0xe4), ...G(v2), ...simd(0x43),
+      ...load(pI), ...G(vs), ...simd(0x3b), ...simd(0x4e), ...simd(0xa4), ...S(m),
+      ...G(dst), ...load(pI), ...G(lut), ...G(m), 0x41, 4, 0x74, 0x6a, ...simd(0), 0, 0, ...simd(0x0e), ...simd(0x0b), 0, 0,
+      ...G(dst), ...G(m), 0x69, 0x41, 2, 0x74, 0x6a, ...S(dst),
+      ...G(k), 0x41, 16, 0x6a, ...T(k), ...G(nB), 0x48, 0x0d, 0,
+    0x0b,
+    ...G(dst), 0x0b,
+  ];
+  const locals = [2, 2, I32, 6, V128];
+  const code = [...leb(locals.length + body.length), ...locals, ...body];
+  const bytes = new Uint8Array([
+    0, 0x61, 0x73, 0x6d, 1, 0, 0, 0,
+    ...sec(1, [1, 0x60, 12, I32, I32, I32, I32, I32, F32, F32, F32, F32, I32, I32, I32, 1, I32]),
+    ...sec(2, [1, 1, 0x65, 1, 0x6d, 2, 0, ...leb(memory.buffer.byteLength / 65536)]),
+    ...sec(3, [1, 0]),
+    ...sec(7, [1, 2, 0x62, 0x66, 0, 0]),
+    ...sec(10, [1, ...code]),
+  ]);
+  return new WebAssembly.Instance(new WebAssembly.Module(bytes), { e: { m: memory } }).exports.bf;
+}
+
+function bfScalar(pX, pY, pZ, pI, nB, qx, qy, qz, q2, self, dst) {
+  // Same contract as the Wasm kernel, used only when the browser refuses WebAssembly.
+  const n = nB >> 2, a = pX >> 2, b = pY >> 2, c = pZ >> 2, e = pI >> 2;
+  let w = dst >> 2;
+  for (let t = 0; t < n; t++) {
+    const dx = heapX[a + t] - qx, dy = heapX[b + t] - qy, dz = heapX[c + t] - qz, j = heapI[e + t];
+    heapI[w] = j;
+    w += (dx * dx + dy * dy + dz * dz < q2 && j > self) ? 1 : 0;
+  }
+  return w << 2;
+}
+
+function allocate() {
+  const padded = N + 16, nlInts = N * 42 + 4096;
+  const need = 1024 + padded * 16 + nlInts * 4;
+  mem = new WebAssembly.Memory({ initial: Math.ceil(need / 65536) + 1 });
+  lutPtr = 16; bytesX = 1024; bytesY = bytesX + padded * 4; bytesZ = bytesY + padded * 4; bytesI = bytesZ + padded * 4; nlPtr = bytesI + padded * 4;
+  nlCap = nlPtr + nlInts * 4 - 64;
+  heapX = new Float32Array(mem.buffer); heapI = new Int32Array(mem.buffer);
+  const lut = new Uint8Array(mem.buffer, lutPtr, 256);
+  for (let m = 0; m < 16; m++) { let o = 0; for (let l = 0; l < 4; l++) if (m >> l & 1) { for (let b = 0; b < 4; b++) lut[m * 16 + o * 4 + b] = l * 4 + b; o++; } for (; o < 4; o++) for (let b = 0; b < 4; b++) lut[m * 16 + o * 4 + b] = 0x80; }
+  nl = heapI;
+  try { bfWasm = buildWasm(mem); } catch (e) { bfWasm = null; self.postMessage({ type: "kernelError", msg: String(e) }); }
+  nlStart = new Int32Array(N); nlCount = new Int32Array(N);
+  cellK = new Int16Array(N * 3); cellBeg = new Int32Array(N); cellEnd = new Int32Array(N); cellPool = new Int32Array(N * 12 + 4096);
+  gridNext = new Int32Array(N);
+}
+
+function gather(b, e, n, gx, gy, gz, gi, px, py, pz, hf, hi) {
+  for (let i = b; i < e; i++, n++) { hf[gx + n] = px[i]; hf[gy + n] = py[i]; hf[gz + n] = pz[i]; hi[gi + n] = i; }
+  return n;
+}
+
+function searchOctree() {
+  const t0 = performance.now(), d = D_K * r, id = 1 / d, bf = bfWasm || bfScalar, x0 = -8, y0 = -8, z0 = -8;
+  let x1 = -1e9, y1 = -1e9, z1 = -1e9;
+  for (let i = 0; i < N; i++) { const a = px[i], b = py[i], c = pz[i]; if (a > x1) x1 = a; if (b > y1) y1 = b; if (c > z1) z1 = c; }
+  let nc = 0, prev = -1;
+  for (let i = 0; i < N; i++) {
+    const kx = (px[i] - x0) * id | 0, ky = (py[i] - y0) * id | 0, kz = (pz[i] - z0) * id | 0, m = MX[kx] | MY[ky] | MZ[kz];
+    code[i] = m;
+    if (m !== prev) { if (nc) cellEnd[nc - 1] = i; cellK[nc * 3] = kx; cellK[nc * 3 + 1] = ky; cellK[nc * 3 + 2] = kz; cellBeg[nc++] = i; prev = m; }
+  }
+  cellEnd[nc - 1] = N;
+  let P = 1; const span = Math.max(x1 - x0, y1 - y0, z1 - z0) * id + 1; while (P < span) P <<= 1;
+  for (let c = 0; c < nc; c++) cellPool[c] = c;
+  leafN = 0; leafSum = 0; tested = 0; leafBox.length = 0;
+  let dstB = nlPtr;
+  const pX = bytesX, pY = bytesY, pZ = bytesZ, pI = bytesI, gx = pX >> 2, gy = pY >> 2, gz = pZ >> 2, gi = pI >> 2;
+
+  function leaf(start, count, ox, oy, oz, size) {
+    // Gather interior particles first, then exterior ones, into contiguous SIMD-friendly arrays.
+    let n = 0, nInt = 0;
+    const hx = ox + size, hy = oy + size, hz = oz + size;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let c = start; c < start + count; c++) {
+        const q = cellPool[c] * 3, ki = cellK[q], kj = cellK[q + 1], kk = cellK[q + 2];
+        const inside = ki >= ox && ki < hx && kj >= oy && kj < hy && kk >= oz && kk < hz;
+        if (inside === (pass === 1)) continue;
+        const b = cellBeg[q / 3], e = cellEnd[q / 3];
+        n = gather(b, e, n, gx, gy, gz, gi, px, py, pz, heapX, heapI);
+      }
+      if (pass === 0) nInt = n;
+    }
+    const nPad = (n + 3) & ~3;
+    for (let t = n; t < nPad; t++) { heapX[gx + t] = 1e9; heapX[gy + t] = 1e9; heapX[gz + t] = 1e9; heapI[gi + t] = -1; }
+    const nB = nPad << 2;
+    for (let t = 0; t < nInt; t++) {
+      const i = heapI[gi + t];
+      if (dstB + nB + 32 > nlCap) { nlStart[i] = 0; nlCount[i] = 0; continue; }
+      const dst = bf(pX, pY, pZ, pI, nB, heapX[gx + t], heapX[gy + t], heapX[gz + t], r2, i, dstB, lutPtr);
+      nlStart[i] = dstB >> 2; nlCount[i] = (dst - dstB) >> 2; dstB = dst;
+    }
+    tested += nInt * n; leafN++; leafSum += n;
+    if (wantLeaves) leafBox.push(x0 + ox * d, y0 + oy * d, z0 + oz * d, x0 + hx * d, y0 + hy * d, z0 + hz * d, n / LEAF_CAP);
+  }
+
+  function node(start, count, total, ox, oy, oz, size, top) {
+    if (size === 1 || total < LEAF_CAP) { leaf(start, count, ox, oy, oz, size); return; }
+    const half = size >> 1;
+    for (let o = 0; o < 8; o++) {
+      const cx = ox + (o & 1) * half, cy = oy + (o >> 1 & 1) * half, cz = oz + (o >> 2 & 1) * half;
+      let w = top, sum = 0, interior = 0;
+      for (let c = start; c < start + count; c++) {
+        const id3 = cellPool[c], q = id3 * 3, ki = cellK[q], kj = cellK[q + 1], kk = cellK[q + 2];
+        // A support radius below the cell size means the extended domain reaches exactly one cell further.
+        if (ki < cx - 1 || ki > cx + half || kj < cy - 1 || kj > cy + half || kk < cz - 1 || kk > cz + half) continue;
+        cellPool[w++] = id3; sum += cellEnd[id3] - cellBeg[id3];
+        if (ki >= cx && ki < cx + half && kj >= cy && kj < cy + half && kk >= cz && kk < cz + half) interior++;
+      }
+      if (interior) node(top, w - top, sum, cx, cy, cz, half, w);
+    }
+  }
+  node(0, nc, N, 0, 0, 0, P, nc);
+  found = (dstB - nlPtr) >> 2;
+  return performance.now() - t0;
+}
+
+function searchGrid() {
+  // Baseline: a uniform grid with cell size equal to the support radius, walking 27 cells per particle.
+  const t0 = performance.now(), id = 1 / r;
+  let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+  for (let i = 0; i < N; i++) { const a = px[i], b = py[i], c = pz[i]; if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; if (c < z0) z0 = c; if (c > z1) z1 = c; }
+  const nx = ((x1 - x0) * id | 0) + 1, ny = ((y1 - y0) * id | 0) + 1, nz = ((z1 - z0) * id | 0) + 1, cells = nx * ny * nz;
+  if (!gridHead || gridHead.length < cells) gridHead = new Int32Array(cells * 2);
+  gridHead.fill(-1, 0, cells);
+  for (let i = 0; i < N; i++) { const c = ((px[i] - x0) * id | 0) + nx * (((py[i] - y0) * id | 0) + ny * ((pz[i] - z0) * id | 0)); gridNext[i] = gridHead[c]; gridHead[c] = i; }
+  let w = nlPtr >> 2; tested = 0; const lim = (nlCap >> 2) - 512;
+  for (let i = 0; i < N; i++) {
+    const a = px[i], b = py[i], c = pz[i], ki = (a - x0) * id | 0, kj = (b - y0) * id | 0, kk = (c - z0) * id | 0, st = w;
+    for (let dk = kk ? -1 : 0; dk <= 1 && kk + dk < nz; dk++) for (let dj = kj ? -1 : 0; dj <= 1 && kj + dj < ny; dj++) for (let di = ki ? -1 : 0; di <= 1 && ki + di < nx; di++) {
+      for (let j = gridHead[ki + di + nx * (kj + dj + ny * (kk + dk))]; j >= 0; j = gridNext[j]) {
+        tested++;
+        const dx = px[j] - a, dy = py[j] - b, dz = pz[j] - c;
+        if (j > i && dx * dx + dy * dy + dz * dz < r2 && w < lim) nl[w++] = j;
+      }
+    }
+    nlStart[i] = st; nlCount[i] = w - st;
+  }
+  found = w - (nlPtr >> 2); leafN = 0; leafSum = 0; leafBox.length = 0;
+  return performance.now() - t0;
+}
+
+function zsort() {
+  const d = D_K * r, id = 1 / d, count = new Int32Array(N);
+  const keys = new Float64Array(N);
+  for (let i = 0; i < N; i++) keys[i] = (MX[Math.max(0, (px[i] + 8) * id | 0)] | MY[Math.max(0, (py[i] + 8) * id | 0)] | MZ[Math.max(0, (pz[i] + 8) * id | 0)]) * 4194304 + i;
+  keys.sort();
+  const perm = count; for (let i = 0; i < N; i++) perm[i] = keys[i] % 4194304;
+  for (const a of [px, py, pz, vx, vy, vz, foam]) { for (let i = 0; i < N; i++) tmpF[i] = a[perm[i]]; a.set(tmpF); }
+  for (let i = 0; i < N; i++) tmpI[i] = ids[perm[i]]; ids.set(tmpI);
+}
+
+function advancePiston() {
+  // Phases are integrated and strokes slewed, so moving a slider never teleports the paddle.
+  ph1 += spec.om1 * dt; ph2 += spec.om2 * dt; S1 += (spec.s1 - S1) * dt * .5; S2 += (spec.s2 - S2) * dt * .5;
+  const g = simT - pulseT, target = Math.min(1, simT / 8) * 3.4 * (S1 * spec.om1 * Math.cos(ph1) + S2 * spec.om2 * Math.cos(ph2)) - 3 * pulseA * (2 * g / 6) * Math.exp(-g * g / 6);
+  const eta = 2 * (meanZ - meanZ0), v = target - 1.65 * eta + (SCENE.xp0 - xpCur) * .12;
+  vpCur = v; xpCur = Math.max(-5, Math.min(8, xpCur + v * dt));
+}
+
+function sampleTerrain(x, y) {
+  const fx = (x - gX0) / gRes, fy = (y - gY0) / gRes, i = Math.min(gW - 2, Math.max(0, fx | 0)), j = Math.min(gH - 2, Math.max(0, fy | 0));
+  return i + gW * j;
+}
+
+function stepSim(settling) { stepCore(settling, px, py, pz, vx, vy, vz, ax, ay, az, sx, sy, sz, rho, prs, foam, nl, nlStart, nlCount, WT, FT, RB, gh, ggx, ggy, gW); }
+// Arrays arrive as parameters so the JIT can keep them in registers through the pair loops.
+function stepCore(settling, px, py, pz, vx, vy, vz, ax, ay, az, sx, sy, sz, rho, prs, foam, nl, nlStart, nlCount, WT, FT, RB, gh, ggx, ggy, gW) {
+  if (step % ZSORT_EVERY === 0) zsort();
+  tSearch = (searchMode === "octree" ? searchOctree() : searchGrid()) * .1 + tSearch * .9;
+  if (!settling) advancePiston();
+  const t0 = performance.now(), n = N, sc = tbS, B = cs * cs / 7, wSelf = WT[0], xp = xpCur, vp = vpCur;
+
+  // Density: pair loop over half lists, with a density-map term for rock and piston.
+  rho.fill(wSelf);
+  for (let i = 0; i < n; i++) {
+    const c = nlCount[i]; if (!c) continue;
+    const st = nlStart[i], a = px[i], b = py[i], e = pz[i]; let sum = 0;
+    for (let q = st, end = st + c; q < end; q++) {
+      const j = nl[q], dx = a - px[j], dy = b - py[j], dz = e - pz[j], w = WT[(dx * dx + dy * dy + dz * dz) * sc | 0];
+      sum += w; rho[j] += w;
+    }
+    rho[i] += sum;
+  }
+  const rs = rbS;
+  for (let i = 0; i < n; i++) {
+    const g = sampleTerrain(px[i], py[i]), fx = (px[i] - gX0) / gRes, fy = (py[i] - gY0) / gRes, u = fx - (g % gW), v = fy - (g / gW | 0);
+    const hz = gh[g] * (1 - u) * (1 - v) + gh[g + 1] * u * (1 - v) + gh[g + gW] * (1 - u) * v + gh[g + gW + 1] * u * v;
+    const gx = ggx[g], gy = ggy[g], inv = 1 / Math.sqrt(1 + gx * gx + gy * gy), dT = (pz[i] - hz) * inv;
+    let br = 0;
+    if (dT < r) br += RB[Math.max(0, dT) * rs | 0];
+    const dP = px[i] - xp; if (dP < r) br += RB[Math.max(0, dP) * rs | 0];
+    rho[i] += br;
+    const rr = rho[i], rr2 = rr * rr, rr7 = rr2 * rr2 * rr2 * rr, pp = B * (rr7 - 1);
+    prs[i] = pp > 0 ? Math.min(pp, 900) / rr2 : 0;
+    // Boundary force and contact handling share the same terrain sample.
+    let fxB = 0, fyB = 0, fzB = 0;
+    if (dT < r) {
+      const k = RB.length - 1, ti = Math.max(0, dT) * rs, t = ti | 0, dRB = (RB[Math.min(k, t + 1)] - RB[t]) * rs, ff = -2 * prs[i] * dRB * inv;
+      fxB -= ff * gx; fyB -= ff * gy; fzB += ff;
+    }
+    if (dP < r) { const ti = Math.max(0, dP) * rs, t = ti | 0; fxB += -2 * prs[i] * (RB[Math.min(RB.length - 1, t + 1)] - RB[t]) * rs; }
+    ax[i] = fxB; ay[i] = fyB; az[i] = fzB - 9.81;
+  }
+
+  // Pressure force and Monaghan viscosity.
+  sx.fill(0); sy.fill(0); sz.fill(0);
+  const alpha = .03, hh = .01 * h * h, cVisc = alpha * cs * h;
+  for (let i = 0; i < n; i++) {
+    const c = nlCount[i]; if (!c) continue;
+    const st = nlStart[i], a = px[i], b = py[i], e = pz[i], u = vx[i], v = vy[i], w = vz[i], pi = prs[i], ri = rho[i];
+    let fx = 0, fy = 0, fz = 0, su = 0, sv = 0, sw = 0;
+    for (let q = st, end = st + c; q < end; q++) {
+      const j = nl[q], dx = a - px[j], dy = b - py[j], dz = e - pz[j], d2 = dx * dx + dy * dy + dz * dz;
+      const du = u - vx[j], dv = v - vy[j], dw = w - vz[j], vr = du * dx + dv * dy + dw * dz;
+      let term = pi + prs[j];
+      if (vr < 0) term -= cVisc * vr / ((d2 + hh) * .5 * (ri + rho[j]));
+      const f = term * FT[d2 * sc | 0], gx = f * dx, gy = f * dy, gz = f * dz;
+      fx -= gx; fy -= gy; fz -= gz; ax[j] += gx; ay[j] += gy; az[j] += gz;
+      const wk = WT[d2 * sc | 0], ku = du * wk, kv = dv * wk, kw = dw * wk;
+      su -= ku; sv -= kv; sw -= kw; sx[j] += ku; sy[j] += kv; sz[j] += kw;
+    }
+    ax[i] += fx; ay[i] += fy; az[i] += fz; sx[i] += su; sy[i] += sv; sz[i] += sw;
+  }
+
+  // Integrate, resolve contacts, age foam and shed spray.
+  let zSum = 0, zN = 0; const zEdge = xp + 1.5;
+  const decay = Math.exp(-dt / 3.2), damp = settling ? .985 : 1, skin = s * .3, Lx = SCENE.Lx, Ly = SCENE.Ly;
+  for (let i = 0; i < n; i++) {
+    let ux = ax[i], uy = ay[i], uz = az[i] + 9.81;
+    const am = Math.sqrt(ux * ux + uy * uy + uz * uz);
+    if (am > 500) { const k = 500 / am; ax[i] = ux * k; ay[i] = uy * k; az[i] = uz * k - 9.81; }
+    let u = (vx[i] + ax[i] * dt + .03 * sx[i]) * damp, v = (vy[i] + ay[i] * dt + .03 * sy[i]) * damp, w = (vz[i] + az[i] * dt + .03 * sz[i]) * damp;
+    let x = px[i] + u * dt, y = py[i] + v * dt, z = pz[i] + w * dt;
+    if (x < xp + skin) { x = xp + skin; if (u < vp) u = vp; }
+    if (x > Lx || y < .1 || y > Ly - .1 || z < -7 || z > 40) {
+      x = xp + 1 + Math.random() * 3; y = 2 + Math.random() * (Ly - 4); z = .6 + Math.random(); u = v = w = 0;
+    }
+    const g = sampleTerrain(x, y), fx = (x - gX0) / gRes, fy = (y - gY0) / gRes, ku = fx - (g % gW), kv = fy - (g / gW | 0);
+    const hz = gh[g] * (1 - ku) * (1 - kv) + gh[g + 1] * ku * (1 - kv) + gh[g + gW] * (1 - ku) * kv + gh[g + gW + 1] * ku * kv;
+    const gx = ggx[g], gy = ggy[g], inv = 1 / Math.sqrt(1 + gx * gx + gy * gy), dT = (z - hz) * inv;
+    let impact = 0;
+    if (dT < skin) {
+      const nx = -gx * inv, ny = -gy * inv, nz = inv, push = skin - dT;
+      x += nx * push; y += ny * push; z += nz * push;
+      const vn = u * nx + v * ny + w * nz;
+      if (vn < 0) { impact = -vn; u -= vn * nx; v -= vn * ny; w -= vn * nz; }
+    }
+    if (dT < r * .9 && inv < .5) {
+      const approach = -(u * -gx + v * -gy + w) * inv;
+      if (approach > impact) impact = approach;
+      if (w * .8 > impact) impact = w * .8;
+    }
+    if (dT < s) { const k = 1 - .12 * dt; u *= k; v *= k; w *= k; }
+    const sp2 = u * u + v * v + w * w;
+    if (sp2 > 625) { const k = 25 / Math.sqrt(sp2); u *= k; v *= k; w *= k; }
+    px[i] = x; py[i] = y; pz[i] = z; vx[i] = u; vy[i] = v; vz[i] = w;
+    if (x < zEdge) { zSum += z; zN++; }
+    // Whitewater grows with violent acceleration, hard rock impacts and fast water leaving the surface.
+    const speed = Math.sqrt(sp2), airborne = rho[i] < .42 ? 1 : 0;
+    const zone = x < 7 ? 0 : x < 15 ? (x - 7) * .125 : 1;
+    let f = foam[i] * decay + zone * dt * (Math.max(0, am - 60) * .014 + Math.max(0, impact - 1.3) * .9 + airborne * Math.max(0, speed - 3.8) * .45);
+    foam[i] = f > 1 ? 1 : f;
+    if (!settling && zone > .5 && sN < SPRAY && ((airborne && speed > 2.5) || impact > 1.6)) {
+      const rate = Math.max(1, speed - 1) * (.5 + impact * .8) * dt * 1.5;
+      if (Math.random() < rate) emitSpray(x, y, z, u, v, w, impact);
+    }
+  }
+  meanZ = zN ? zSum / zN : meanZ;
+  if (settling) meanZ0 = meanZ;
+  if (!settling) {
+    const drag = Math.exp(-1.25 * dt);
+    let w = 0;
+    for (let q = 0; q < sN; q++) {
+      const b = q * 8; let life = spray[b + 6] - dt;
+      if (life <= 0) continue;
+      const mist = spray[b + 7];
+      const u = spray[b + 3] * drag + .25 * dt, v = spray[b + 4] * drag, zv = (spray[b + 5] - 9.81 * (1 - mist * .86) * dt) * drag;
+      const x = spray[b] + u * dt, y = spray[b + 1] + v * dt, z = spray[b + 2] + zv * dt;
+      if (z < -1) continue;
+      const a = w * 8;
+      spray[a] = x; spray[a + 1] = y; spray[a + 2] = z; spray[a + 3] = u; spray[a + 4] = v; spray[a + 5] = zv; spray[a + 6] = life; spray[a + 7] = mist;
+      w++;
+    }
+    sN = w;
+  }
+  tForce = (performance.now() - t0) * .1 + tForce * .9;
+  simT += settling ? 0 : dt; step++;
+}
+
+function emitSpray(x, y, z, u, v, w, impact) {
+  const count = 9 + (impact > 1.6 ? 12 : 0);
+  for (let k = 0; k < count && sN < SPRAY; k++) {
+    const b = sN * 8, mist = Math.random() < .022 ? 1 : 0, j = mist ? 1.1 : 2.1;
+    spray[b] = x + (Math.random() - .5) * s; spray[b + 1] = y + (Math.random() - .5) * s; spray[b + 2] = z + Math.random() * s;
+    spray[b + 3] = u * .85 + (Math.random() - .5) * 2 * j; spray[b + 4] = v * .85 + (Math.random() - .5) * 2 * j; spray[b + 5] = w * .8 + Math.random() * j * 1.6 + impact * (.7 + Math.random() * 1.5);
+    spray[b + 6] = mist ? 1.8 + Math.random() * 2.3 : .55 + Math.random() * 1.1; spray[b + 7] = mist;
+    sN++;
+  }
+}
+
+function init(msg) {
+  s = msg.s; h = 1.1 * s; r = 2 * h; r2 = r * r; hs = msg.hs; per = msg.per; spec = waveSpec(hs, per);
+  dt = Math.min(.5 * h / cs, 1 / 90);
+  simT = 0; step = 0; sN = 0; tSearch = tForce = 0; ph1 = ph2 = 0; S1 = spec.s1; S2 = spec.s2; xpCur = SCENE.xp0; vpCur = 0; pulseT = -1e9; pulseA = 0;
+  // Sampled terrain for boundary tests.
+  gW = Math.ceil((SCENE.Lx + 8) / gRes); gH = Math.ceil((SCENE.Ly + 6) / gRes);
+  gh = new Float32Array(gW * gH); ggx = new Float32Array(gW * gH); ggy = new Float32Array(gW * gH);
+  for (let j = 0; j < gH; j++) for (let i = 0; i < gW; i++) gh[i + gW * j] = terrainH(gX0 + i * gRes, gY0 + j * gRes);
+  for (let j = 0; j < gH; j++) for (let i = 0; i < gW; i++) {
+    const a = gh[Math.max(0, i - 1) + gW * j], b = gh[Math.min(gW - 1, i + 1) + gW * j], c = gh[i + gW * Math.max(0, j - 1)], d = gh[i + gW * Math.min(gH - 1, j + 1)];
+    ggx[i + gW * j] = (b - a) / (2 * gRes); ggy[i + gW * j] = (d - c) / (2 * gRes);
+  }
+  // Fill the cove on a lattice, a little proud of sea level so it settles to z = 0.
+  const list = [], fillTop = .22;
+  for (let x = SCENE.xp0 + s; x < SCENE.Lx; x += s) for (let y = .2; y < SCENE.Ly - .2; y += s) {
+    const g = terrainH(x, y); if (g > fillTop) continue;
+    for (let z = g + s * .8; z < fillTop; z += s) list.push(x, y, z);
+  }
+  N = list.length / 3;
+  for (const name of ["px", "py", "pz", "vx", "vy", "vz", "ax", "ay", "az", "sx", "sy", "sz", "rho", "prs", "foam", "tmpF"]) self[name] = new Float32Array(N);
+  ({ px, py, pz, vx, vy, vz, ax, ay, az, sx, sy, sz, rho, prs, foam, tmpF } = self);
+  ids = new Int32Array(N); tmpI = new Int32Array(N); code = new Int32Array(N);
+  for (let i = 0; i < N; i++) { px[i] = list[i * 3] + Math.random() * .02; py[i] = list[i * 3 + 1] + Math.random() * .02; pz[i] = list[i * 3 + 2] + Math.random() * .02; ids[i] = i; }
+  spray = new Float32Array(SPRAY * 8);
+  allocate();
+  // Kernel tables indexed by squared distance: no square roots or branches in the pair loops.
+  const sigma = 1 / (Math.PI * h * h * h), W = q => q < 1 ? sigma * (1 - 1.5 * q * q + .75 * q * q * q) : q < 2 ? sigma * .25 * (2 - q) ** 3 : 0;
+  const dW = q => q < 1 ? sigma * (-3 * q + 2.25 * q * q) / h : q < 2 ? -sigma * .75 * (2 - q) ** 2 / h : 0;
+  let lat = 0; const R = Math.ceil(r / s) + 1;
+  for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) lat += W(Math.hypot(a, b, c) * s / h);
+  mass = 1 / lat;
+  tbS = (tb - 1) / r2;
+  WT = new Float32Array(tb + 2); FT = new Float32Array(tb + 2);
+  for (let t = 0; t < tb + 2; t++) { const d = Math.sqrt(t / tbS), q = d / h; WT[t] = mass * W(q); FT[t] = d > 1e-5 ? mass * dW(q) / d : mass * dW(1e-3) / 1e-3; }
+  // Density contributed by a half-space of solid at distance d: the density map of Koschier and Bender.
+  const nRB = 64; RB = new Float32Array(nRB + 2); rbS = nRB / r;
+  const fz = mass / (s * s * s);
+  for (let t = 0; t < nRB + 2; t++) {
+    const d = t / rbS; let sum = 0; const dz = r / 60, drr = r / 60;
+    for (let zz = d + dz / 2; zz < r; zz += dz) for (let rr = drr / 2; rr < r; rr += drr) sum += W(Math.hypot(zz, rr) / h) * 2 * Math.PI * rr * drr * dz;
+    RB[t] = sum * fz;
+  }
+  // Let hydrostatic pressure settle out before the first frame.
+  for (let k = 0; k < 100; k++) stepSim(true);
+  for (let i = 0; i < N; i++) foam[i] = 0;
+  wall0 = performance.now(); simT0 = 0;
+  self.postMessage({ type: "ready", n: N, s, dt, simd: !!bfWasm });
+  pump();
+}
+
+let scheduled = false; const chan = new MessageChannel(); chan.port1.onmessage = () => { scheduled = false; tick(); };
+function pump() { if (!scheduled) { scheduled = true; chan.port2.postMessage(0); } }
+function tick() {
+  if (paused || !N) return;
+  if (!outFree.length) return;
+  // Keep pace with the wall clock; if the CPU cannot, slow the sea down instead of dropping accuracy.
+  const now = performance.now(), wantedT = (now - wall0) / 1000 + simT0;
+  if (simT >= wantedT) { setTimeout(pump, Math.max(1, (simT - wantedT) * 1000)); return; }
+  if (wantedT - simT > .25) { simT0 = simT + .25; wall0 = now; }
+  const t0 = performance.now();
+  stepSim(false);
+  simAcc = (dt * 1000) / (performance.now() - t0) * .05 + simAcc * .95;
+  const out = outFree.pop();
+  const f = new Float32Array(out.p);
+  for (let i = 0; i < N; i++) { const o = ids[i] * 4; f[o] = px[i]; f[o + 1] = py[i]; f[o + 2] = pz[i]; f[o + 3] = foam[i] * .99 + Math.min(9, rho[i] * 10 | 0); }
+  new Float32Array(out.s).set(spray.subarray(0, sN * 8));
+  const msg = { type: "frame", p: out.p, s: out.s, sN, t: simT, xp: xpCur, ph1, ph2, search: tSearch, force: tForce, leaves: leafN, leafAvg: leafN ? leafSum / leafN : 0, tested, found, speed: simAcc, pulseT, pulseA };
+  const tr = [out.p, out.s];
+  if (wantLeaves && leafBox.length) { msg.box = new Float32Array(leafBox); tr.push(msg.box.buffer); }
+  self.postMessage(msg, tr);
+  pump();
+}
+self.onmessage = e => {
+  const m = e.data;
+  if (m.type === "init") { paused = false; outFree = []; for (const b of m.bufs) outFree.push(b); init(m); }
+  else if (m.type === "ret") { outFree.push(m.buf); pump(); }
+  else if (m.type === "wave") { hs = m.hs; per = m.per; spec = waveSpec(hs, per); }
+  else if (m.type === "search") { searchMode = m.mode; tSearch = 0; }
+  else if (m.type === "tree") { wantLeaves = m.on; }
+  else if (m.type === "pause") { paused = m.on; if (!paused) { wall0 = performance.now(); simT0 = simT; pump(); } }
+  else if (m.type === "rogue") { pulseT = simT + 4; pulseA = 3.2; }
+};
+</script>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const sharedSrc = $("shared").textContent;
+const canvas = $("gl");
+const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+const veil = $("veil");
+if (!gl || !gl.getExtension("EXT_color_buffer_float")) { veil.textContent = "This demo needs WebGL 2 with floating-point render targets. Try a current desktop browser."; return; }
+
+// ---------- camera ----------
+const cam = { az: -2.68, el: .2, dist: 30, tx: 25, ty: 8.5, tz: 3 };
+const v3 = {
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], norm: a => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; },
+};
+function camera(aspect) {
+  const eye = [cam.tx + cam.dist * Math.cos(cam.el) * Math.cos(cam.az), cam.ty + cam.dist * Math.cos(cam.el) * Math.sin(cam.az), Math.max(1.2, cam.tz + cam.dist * Math.sin(cam.el))];
+  const f = v3.norm(v3.sub([cam.tx, cam.ty, cam.tz], eye)), s = v3.norm(v3.cross(f, [0, 0, 1])), u = v3.cross(s, f);
+  const view = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -v3.dot(s, eye), -v3.dot(u, eye), v3.dot(f, eye), 1];
+  const fov = 42 * Math.PI / 180, t = Math.tan(fov / 2), near = .3, far = 1600;
+  const proj = [1 / (t * aspect), 0, 0, 0, 0, 1 / t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+  const inv = [s[0], s[1], s[2], 0, u[0], u[1], u[2], 0, -f[0], -f[1], -f[2], 0, eye[0], eye[1], eye[2], 1];
+  return { eye, view, proj, inv, t, aspect, near, far };
+}
+
+// ---------- GL helpers ----------
+const GLSL = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+const vec3 SUN = normalize(vec3(-.3, -.85, .4));
+const vec3 SUNC = vec3(2.3, 2.05, 1.75);
+float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float vn2(vec2 p){ vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y); }
+float vn3(vec3 p){ vec3 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),u.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),u.x),u.y),
+             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),u.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),u.x),u.y),u.z); }
+float fb2(vec2 p,int o){ float a=.5,s=0.; for(int i=0;i<o;i++){ s+=a*vn2(p); p=p*2.03+vec2(4.1,7.3); a*=.5; } return s; }
+float fb3(vec3 p,int o){ float a=.5,s=0.; for(int i=0;i<o;i++){ s+=a*vn3(p); p=p*2.03+vec3(4.1,7.3,2.2); a*=.5; } return s; }
+vec3 sky(vec3 d, float t){
+  float z=max(d.z,0.), sd=max(dot(d,SUN),0.);
+  vec3 c=mix(vec3(.66,.67,.67),vec3(.24,.31,.40),pow(z,.5));
+  c+=vec3(1.,.9,.75)*pow(sd,10.)*.28+SUNC*.5*pow(sd,500.);
+  if(d.z>.005){ vec2 q=d.xy/(d.z+.09)*.8+vec2(t*.016,t*.006); float n=fb2(q,6); float m=smoothstep(.32,.62,n);
+    vec3 cl=mix(vec3(.23,.25,.28),vec3(.86,.85,.82),clamp(.2+.8*sd+(n-.5)*1.5,0.,1.));
+    c=mix(c,cl,m*smoothstep(.0,.12,d.z)*.95); }
+  return c;
+}
+vec3 horizon(){ return vec3(.62,.64,.65); }
+vec3 fogged(vec3 c, vec3 d, float dist){ float sd=max(dot(d,SUN),0.); vec3 h=horizon()+vec3(.3,.26,.2)*pow(sd,8.)*.5; float f=1.-exp(-pow(dist*.0042,1.5)); return mix(c,h,f); }
+`;
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, GLSL + vs], [gl.FRAGMENT_SHADER, GLSL + fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) + "\n" + src.slice(GLSL.length, GLSL.length + 400));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+  return { p, u };
+}
+const FSQ = `out vec2 v; void main(){ vec2 a=vec2((gl_VertexID<<1)&2,gl_VertexID&2); v=a; gl_Position=vec4(a*2.-1.,0,1); }`;
+
+const pSky = prog(FSQ, `in vec2 v; out vec4 o; uniform mat4 uInv; uniform vec2 uT; uniform float uTime,uFlip;
+void main(){ vec3 d=normalize(mat3(uInv)*vec3((v*2.-1.)*uT,-1.)); d.z*=uFlip; o=vec4(fogged(sky(d,uTime),d,d.z<.0?2000.:0.),1); }`);
+
+const pTerrain = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aS;
+uniform mat4 uV,uP; out vec3 vP; out vec3 vN; out vec2 vS;
+void main(){ vP=aP; vN=aN; vS=aS; gl_Position=uP*uV*vec4(aP,1); }`,
+`in vec3 vP; in vec3 vN; in vec2 vS; out vec4 o; uniform vec3 uEye; uniform float uTime,uClip;
+float joints(vec3 p){ float a=1.-abs(vn3(p*vec3(1.1,1.1,.16))*2.-1.), b=1.-abs(vn3(p*vec3(.45,.45,.09)+7.)*2.-1.); return pow(a,5.)*.5+pow(b,7.)*.8; }
+float rock(vec3 p){ return fb3(p*vec3(.5,.5,.8),4)*1.05 + .4*fb3(p*3.1,3) - .32*joints(p); }
+void main(){
+  if(uClip>0.&&vP.z<-.05) discard;
+  vec3 n=normalize(vN), p=vP;
+  float e=.045, h0=rock(p); vec3 g=vec3(rock(p+vec3(e,0,0))-h0,rock(p+vec3(0,e,0))-h0,rock(p+vec3(0,0,e))-h0)/e;
+  vec3 N=normalize(n-(g-n*dot(g,n))*.75);
+  float slope=n.z, tone=fb3(p*vec3(.13,.13,.34),3), fine=fb3(p*5.,2);
+  float strata=smoothstep(.4,.62,fract(p.z*.42+tone*3.4));
+  vec3 cB=mix(vec3(.052,.051,.053),vec3(.112,.105,.098),strata*.42+tone*.5+fine*.22);
+  cB=mix(cB,vec3(.145,.118,.088),smoothstep(.52,.78,fb3(p*vec3(.24,.24,.5)+3.,3))*.5);
+  float lichen=smoothstep(.58,.74,fb3(p*1.5+11.,4))*smoothstep(3.,5.,p.z)*(1.-smoothstep(.6,.95,slope));
+  cB=mix(cB,vec3(.27,.25,.19),lichen*.5);
+  float grass=smoothstep(.72,.93,slope+(h0-.5)*.28)*smoothstep(2.8,6.,p.z);
+  vec3 cG=mix(vec3(.038,.052,.024),vec3(.095,.102,.046),fb2(p.xy*.7,4));
+  vec3 c=mix(cB,cG,grass);
+  float tideTop=2.7+h0*2.6;
+  float tide=1.-smoothstep(.3,tideTop,p.z);
+  c=mix(c,vec3(.016,.019,.018)+vec3(.012,.02,.008)*step(.52,fine),tide*.95);
+  float band=smoothstep(tideTop,tideTop+.5,p.z)*(1.-smoothstep(tideTop+.5,tideTop+1.5,p.z));
+  c=mix(c,vec3(.17,.17,.15),band*.3*fine);
+  if(p.z<-.2&&slope>.72){ float k=fb2(p.xy*.8,4); c=mix(vec3(.12,.115,.09),vec3(.05,.065,.055),k); }
+  float wetSpec=(tide*.85+.05)*pow(max(dot(N,normalize(SUN+normalize(uEye-p))),0.),48.)*.7;
+  float nl=max(dot(N,SUN),0.)*vS.x, amb=vS.y;
+  vec3 skyA=mix(vec3(.17,.17,.16),vec3(.40,.45,.52),N.z*.5+.5);
+  vec3 col=c*(SUNC*nl+skyA*amb*1.5)+wetSpec*SUNC*vS.x*.5;
+  vec3 d=p-uEye; float dist=length(d); o=vec4(fogged(col,d/dist,dist),1);
+}`);
+
+// Heightfield extraction: particles splat their tops into a top-down map, then a wide blur makes one surface.
+const pSplat = prog(`layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; uniform float uLerp,uRs,uPxM; uniform vec4 uDom; out float vZ; out float vF;
+void main(){ vec4 q=mix(aA,aB,uLerp); float b=floor(aB.w); vZ=q.z; vF=fract(aB.w)/.99; vec2 u=(q.xy-uDom.xy)*uDom.zw;
+  gl_Position=(b<4.||q.z>3.5)?vec4(2,2,2,1):vec4(u*2.-1.,0,1); gl_PointSize=2.*uRs*uPxM; }`,
+`in float vZ; in float vF; out vec4 o; uniform float uRs;
+void main(){ vec2 c=gl_PointCoord*2.-1.; float r=dot(c,c); if(r>1.) discard; o=vec4(vZ+8.+uRs*.42*(1.-r),vF*(1.-r*.6),1,1); }`);
+const pBlur = prog(FSQ, `in vec2 v; out vec4 o; uniform sampler2D uS; uniform ivec2 uDir; uniform float uSig;
+void main(){ ivec2 c=ivec2(gl_FragCoord.xy), M=textureSize(uS,0)-1; float W=0.,wz=0.,sz=0.,sf=0.;
+  for(int i=-14;i<=14;i++){ vec4 t=texelFetch(uS,clamp(c+uDir*i,ivec2(0),M),0); float w=exp(-float(i*i)/(2.*uSig*uSig)); W+=w; wz+=w*t.b; sz+=w*t.b*t.r; sf+=w*t.g; }
+  o=vec4(wz>1e-4?sz/wz:0.,sf/W,wz/W,1); }`);
+
+const WATER_FN = `uniform sampler2D uH; uniform vec4 uDom; uniform vec3 uW; uniform vec2 uK,uPulse; uniform float uTime,uXp;
+float sea(vec2 p){ float x=p.x-uXp; float e=uW.x*(cos(uW.y-uK.x*x)+cos(uW.z-uK.y*x))*smoothstep(-340.,-30.,p.x);
+  float g=uTime-uPulse.x-x/6.2; e+=uPulse.y*.3*exp(-g*g/1.6)*smoothstep(-90.,-10.,p.x);
+  return e+.1*sin(p.x*.34+p.y*.21+uTime*1.1)+.07*sin(p.x*.63-p.y*.33+uTime*1.6); }
+float surf(vec2 p,out float foam){ float e=sea(p),m=smoothstep(5.,11.,p.x); foam=0.; if(m<=0.) return e;
+  vec4 h=texture(uH,clamp((p-uDom.xy)*uDom.zw,vec2(0),vec2(1))); float s=mix(-7.,h.r-8.,smoothstep(.03,.3,h.b)); foam=h.g*m; return mix(e,s,m); }
+`;
+const pWater = prog(WATER_FN + `layout(location=0) in vec2 aP; uniform mat4 uV,uP; out vec3 vW; out float vZ;
+void main(){ float f; vec3 w=vec3(aP,surf(aP,f)); vW=w; vec4 c=uV*vec4(w,1); vZ=-c.z; gl_Position=uP*c; }`,
+WATER_FN + `in vec3 vW; in float vZ; out vec4 o; uniform sampler2D uScene,uDepthT,uRefl; uniform vec3 uEye; uniform float uFarSheet;
+float lin(float d){ const float n=.3,f=1600.; return 2.*n*f/(f+n-(2.*d-1.)*(f-n)); }
+// Sharp-crested wave octaves whose positions drag one another, giving wind chop rather than noise.
+vec2 chop(vec2 p,float t){ float w=.85,a=.075,sp=1.05,it=0.; vec2 g=vec2(0);
+  for(int i=0;i<17;i++){ vec2 d=vec2(sin(it),cos(it)); float x=dot(d,p)*w+t*sp, e=exp(sin(x)-1.), de=e*cos(x); g+=d*a*w*de; p-=d*de*a*.55; w*=1.19; a*=.82; sp*=1.06; it+=1232.4; }
+  return g; }
+vec2 cell(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),q=vec2(h21(i+g),h21(i+g+19.)); float d=length(g+q-f); if(d<a){b=a;a=d;}else if(d<b)b=d; }
+  return vec2(a,b); }
+float lace(vec2 p,float t){ vec2 w=p+.5*vec2(fb2(p*.7+t*.07,3),fb2(p*.7+5.-t*.05,3)); vec2 c1=cell(w*1.25),c2=cell(w*3.3+3.); return 1.-smoothstep(.0,.33,c1.y-c1.x)*.72-smoothstep(.0,.3,c2.y-c2.x)*.42; }
+void main(){
+  if(uFarSheet>.5&&vW.x>-4.) discard;
+  vec2 p=vW.xy; float fa,e=.17; float zc=surf(p,fa),f0;
+  vec2 dh=vec2(surf(p+vec2(e,0),f0)-surf(p-vec2(e,0),f0),surf(p+vec2(0,e),f0)-surf(p-vec2(0,e),f0))/(2.*e);
+  vec3 toE=uEye-vW; float dist=length(toE); vec3 V=toE/dist;
+  float fade=exp(-dist*.0075); vec2 g=chop(p,uTime)*mix(.3,1.,fade);
+  vec3 N=normalize(vec3(-dh-g,1.));
+  vec3 Ng=normalize(vec3(-dh,1.));
+  float cosV=max(dot(N,V),.02);
+  float F=.02+.98*pow(1.-cosV,5.);
+  vec2 res=vec2(textureSize(uScene,0)), uv=gl_FragCoord.xy/res;
+  float dz=max(lin(texture(uDepthT,uv).r)-vZ,0.);
+  vec2 ruv=clamp(uv+N.xy*min(dz,2.5)*.012,vec2(.001),vec2(.999));
+  float th=max(lin(texture(uDepthT,ruv).r)-vZ,0.); if(th<=0.){ ruv=uv; th=dz; }
+  vec3 bg=texture(uScene,ruv).rgb;
+  vec3 T=exp(-vec3(1.2,.62,.54)*th);
+  vec3 up=vec3(.42,.47,.52)*(.5+.5*N.z)+SUNC*max(dot(N,SUN),0.)*.4;
+  vec3 scatter=vec3(.007,.03,.033)*up*2.;
+  float rise=clamp((zc+.2)/2.6,0.,1.);
+  scatter+=vec3(.01,.06,.052)*rise*rise*up;
+  vec3 col=bg*T+scatter*(1.-T);
+  vec3 refl=texture(uRefl,clamp(vec2(uv.x,uv.y)+N.xy*vec2(.05,.09),vec2(.001),vec2(.999))).rgb;
+  col=mix(col,refl,clamp(F,0.,1.));
+  vec3 H=normalize(SUN+V); col+=SUNC*pow(max(dot(N,H),0.),600.)*1.6;
+  // Whitewater: carried by the simulation, plus surf on steep faces and around the rock.
+  float steep=smoothstep(.42,.95,length(dh))*smoothstep(8.,15.,p.x);
+  float shore=(1.-smoothstep(.1,.9,th))*smoothstep(6.,12.,p.x)*.5;
+  float f=clamp(fa*1.25+steep*.55+shore*(.45+.55*fb2(p*.4+uTime*.12,3)),0.,1.);
+  float pat=lace(p*.8,uTime);
+  float soft=fb2(p*vec2(.9,1.5)+vec2(uTime*.05,0.),5);
+  float a=smoothstep(.74-f*.72,1.12-f*.55,pat*.28+soft*.92)*smoothstep(.02,.2,f)*.92;
+  vec3 NF=normalize(N+vec3(0,0,.6));
+  vec3 foamC=vec3(.93,.95,.95)*(SUNC*max(dot(NF,SUN),0.)*.42+vec3(.46,.5,.56));
+  col=mix(col,foamC,clamp(a,0.,.97));
+  o=vec4(fogged(col,-V,dist),1);
+}`);
+
+// Spray: fine velocity-stretched droplets and soft billowing mist, nothing drawn as a ball.
+const pSpray = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aV; layout(location=2) in float aL; layout(location=3) in float aM;
+uniform mat4 uV,uP; uniform float uPx; uniform vec2 uVp; out float vA; out float vZ; out float vM; out vec3 vW; out vec2 vD; out float vH; out float vS; out float vSeed;
+void main(){ vec4 c=uV*vec4(aP,1), q=uP*c; gl_Position=q; vZ=-c.z; vW=aP; vM=aM; float z=max(-c.z,.1); vSeed=fract(aP.x*.37+aV.y*3.1)*20.;
+  if(aM>.5){ float rad=.55+.75*(4.2-min(aL,4.2)); vA=.024*smoothstep(0.,1.,aL)*(1.-smoothstep(3.6,4.3,aL)); vS=clamp(uPx*rad/z,2.,220.); vD=vec2(0); vH=0.; gl_PointSize=vS; }
+  else { vec4 e=uP*uV*vec4(aP+aV*.014,1); vec2 d=(e.xy/e.w-q.xy/q.w)*uVp*.5; float L=length(d); if(L>70.) d*=70./L;
+    float wide=(.007+pow(fract(aL*7.3),3.)*.02)*uPx/z*.5; vH=max(wide,.5); vD=d; vA=min(1.,wide/.5+.12)*.62*smoothstep(0.,.25,aL); vS=clamp(length(d)+vH*2.+3.,2.,90.); gl_PointSize=vS; } }`,
+`in float vA; in float vZ; in float vM; in vec3 vW; in vec2 vD; in float vH; in float vS; in float vSeed; out vec4 o; uniform sampler2D uDepthT; uniform vec3 uEye;
+float lin(float d){ const float n=.3,f=1600.; return 2.*n*f/(f+n-(2.*d-1.)*(f-n)); }
+void main(){ vec2 c=gl_PointCoord*2.-1.; float a;
+  float zd=lin(texelFetch(uDepthT,ivec2(gl_FragCoord.xy),0).r), soft=clamp((zd-vZ)/(vM>.5?1.1:.15),0.,1.);
+  if(vM>.5){ float r=dot(c,c); if(r>1.) discard; float n=fb2(c*1.5+vSeed,4); a=vA*pow(1.-r,1.5)*smoothstep(.22,.68,n); }
+  else { vec2 px=c*vS*.5; px.y=-px.y; vec2 s=px+vD*.5; float h=clamp(dot(s,vD)/max(dot(vD,vD),1e-3),0.,1.); float d=length(s-vD*h); a=vA*(1.-smoothstep(vH-.45,vH+.6,d)); if(a<=.003) discard; }
+  vec3 col=vec3(.94,.95,.95)*(SUNC*.33+vec3(.44,.48,.54));
+  vec3 q=vW-uEye; float l=length(q); o=vec4(fogged(col,q/l,l),a*soft); }`);
+
+const pLines = prog(`layout(location=0) in vec4 aL; uniform mat4 uV,uP; out float vF; void main(){ vF=aL.w; gl_Position=uP*uV*vec4(aL.xyz,1); }`,
+`in float vF; out vec4 o; void main(){ vec3 c=mix(vec3(.25,.95,.85),vec3(1.,.72,.25),clamp(vF,0.,1.)); o=vec4(c,.55); }`);
+
+const pPost = prog(FSQ, `in vec2 v; out vec4 o; uniform sampler2D uC;
+vec3 aces(vec3 x){ return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){ vec3 c=texture(uC,v).rgb*.92; vec2 q=v-.5; c*=1.-dot(q,q)*.42; o=vec4(pow(aces(c),vec3(1./2.2)),1); }`);
+
+// ---------- geometry ----------
+const vaoEmpty = gl.createVertexArray();
+function buildTerrain() {
+  // Extra rows of height samples drive normals, sun shadows and ambient occlusion baked per vertex.
+  const nx = 430, ny = 340, x0 = -75, x1 = 118, y0 = -62, y1 = 92, dx = (x1 - x0) / (nx - 1), dy = (y1 - y0) / (ny - 1);
+  // Denser grid around the cove: warp sample positions toward it.
+  const wx = t => { const u = t * 2 - 1; return 20 + (u < 0 ? (20 - x0) : (x1 - 20)) * (u * .3 + .7 * u * u * u); };
+  const wy = t => { const u = t * 2 - 1; return 8 + (u < 0 ? (8 - y0) : (y1 - 8)) * (u * .3 + .7 * u * u * u); };
+  const xs = Array.from({ length: nx }, (_, i) => wx(i / (nx - 1))), ys = Array.from({ length: ny }, (_, j) => wy(j / (ny - 1)));
+  const H = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) H[i + nx * j] = terrainH(xs[i], ys[j]);
+  const data = new Float32Array(nx * ny * 8), sun = v3.norm([-.3, -.85, .4]);
+  const cr = .5, cw = Math.ceil((x1 - x0 + 40) / cr), ch = Math.ceil((y1 - y0 + 40) / cr), cache = new Float32Array(cw * ch), cx0 = x0 - 20, cy0 = y0 - 20;
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) cache[i + cw * j] = terrainH(cx0 + i * cr, cy0 + j * cr);
+  const Hs = (X, Y) => {
+    const fx = Math.max(0, Math.min(cw - 1.001, (X - cx0) / cr)), fy = Math.max(0, Math.min(ch - 1.001, (Y - cy0) / cr)), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, q = i + cw * j;
+    return cache[q] * (1 - u) * (1 - v) + cache[q + 1] * u * (1 - v) + cache[q + cw] * (1 - u) * v + cache[q + cw + 1] * u * v;
+  };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const X = xs[i], Y = ys[j], e = .5, Z = H[i + nx * j];
+    const gx = (Hs(X + e, Y) - Hs(X - e, Y)) / (2 * e), gy = (Hs(X, Y + e) - Hs(X, Y - e)) / (2 * e);
+    const l = Math.hypot(gx, gy, 1);
+    let lit = 1;
+    for (let t = 1.2, k = 0; k < 18; k++, t *= 1.3) { const hz = Hs(X + sun[0] * t, Y + sun[1] * t), rayZ = Z + sun[2] * t; lit = Math.min(lit, Math.min(1, Math.max(0, .5 + (rayZ - hz) * 2.5 / Math.max(.5, t * .25)))); }
+    let ao = 0; for (let a = 0; a < 6; a++) { const c = Math.cos(a * 1.047), sn = Math.sin(a * 1.047); for (const t of [1.5, 5]) ao += Math.max(0, Math.min(1, (Hs(X + c * t, Y + sn * t) - Z) / t)); }
+    const o = (i + nx * j) * 8;
+    data[o] = X; data[o + 1] = Y; data[o + 2] = Z; data[o + 3] = -gx / l; data[o + 4] = -gy / l; data[o + 5] = 1 / l; data[o + 6] = lit; data[o + 7] = Math.max(.15, 1 - ao / 12 * 1.3);
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const o = (i + nx * j) * 8, X = data[o], Y = data[o + 1], Z = data[o + 2], steep = 1 - data[o + 5];
+    if (Z < -1.5) continue;
+    const u = (X + Z * .55) * .42, v = (Y - Z * .55) * .42;
+    const d = (fbm(u, v, 5) * 1.5 + Math.abs(fbm(u * 2.7 + 5, v * 2.7, 3)) * .8 + (Math.abs(fbm(X * .9, Y * .9, 2)) - .2) * .9) * (.18 + steep);
+    data[o] = X + data[o + 3] * d; data[o + 1] = Y + data[o + 4] * d; data[o + 2] = Z + data[o + 5] * d;
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = (Math.min(nx - 1, i + 1) + nx * j) * 8, b = (Math.max(0, i - 1) + nx * j) * 8, c = (i + nx * Math.min(ny - 1, j + 1)) * 8, e = (i + nx * Math.max(0, j - 1)) * 8, o = (i + nx * j) * 8;
+    const n = v3.norm(v3.cross([data[a] - data[b], data[a + 1] - data[b + 1], data[a + 2] - data[b + 2]], [data[c] - data[e], data[c + 1] - data[e + 1], data[c + 2] - data[e + 2]]));
+    data[o + 3] = n[0]; data[o + 4] = n[1]; data[o + 5] = n[2];
+  }
+  const idx = new Uint32Array((nx - 1) * (ny - 1) * 6); let w = 0;
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = i + nx * j, b = a + 1, c = a + nx, d = c + 1; idx[w++] = a; idx[w++] = b; idx[w++] = d; idx[w++] = a; idx[w++] = d; idx[w++] = c; }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  return { vao, count: w };
+}
+function buildOcean() {
+  const rows = 180, cols = 140, data = [], idx = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const u = i / (cols - 1) * 2 - 1, t = j / (rows - 1);
+    const yy = 8 + Math.sign(u) * (Math.abs(u) * 40 + Math.pow(Math.abs(u), 4) * 1400);
+    const xx = 8 - (t * 26 + Math.pow(t, 3.2) * 1300);
+    data.push(xx, yy);
+  }
+  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) { const a = i + cols * j, b = a + 1, c = a + cols, d = c + 1; idx.push(a, b, d, a, d, c); }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+  return { vao, count: idx.length };
+}
+// Dense sheet over the cove; its heights come from the simulation's surface map.
+const DOM = { x0: -4, y0: -3, w: 42, h: 22, tw: 512, th: 268 };
+function buildNearWater() {
+  const cols = 440, rows = 230, data = new Float32Array(cols * rows * 2), idx = new Uint32Array((cols - 1) * (rows - 1) * 6); let w = 0;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { data[(i + cols * j) * 2] = DOM.x0 + DOM.w * i / (cols - 1); data[(i + cols * j) * 2 + 1] = DOM.y0 + DOM.h * j / (rows - 1); }
+  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) { const a = i + cols * j, b = a + 1, c = a + cols, d = c + 1; idx[w++] = a; idx[w++] = b; idx[w++] = d; idx[w++] = a; idx[w++] = d; idx[w++] = c; }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  return { vao, count: w };
+}
+const terrain = buildTerrain(), ocean = buildOcean(), nearWater = buildNearWater();
+const floatLinear = !!gl.getExtension("OES_texture_float_linear");
+
+// Render targets are all one size, so depth can be shared between passes.
+let T = null, renderScale = 1;
+function tex(w, h, internal, linear) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, internal, w, h);
+  const f = linear ? gl.LINEAR : gl.NEAREST;
+  for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+  return t;
+}
+function fbo(color, depth) {
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  if (color) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+  else { gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); }
+  if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+  return f;
+}
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5), w = Math.max(2, Math.round(canvas.clientWidth * dpr * renderScale)), h = Math.max(2, Math.round(canvas.clientHeight * dpr * renderScale));
+  if (T && T.w === w && T.h === h) return;
+  if (T) { for (const t of T.all) gl.deleteTexture(t); for (const f of T.fbos) gl.deleteFramebuffer(f); }
+  canvas.width = w; canvas.height = h;
+  const rw = Math.max(2, w >> 1), rh = Math.max(2, h >> 1);
+  const color = tex(w, h, gl.RGBA16F, true), composed = tex(w, h, gl.RGBA16F), depthA = tex(w, h, gl.DEPTH_COMPONENT24), depthB = tex(w, h, gl.DEPTH_COMPONENT24);
+  const refl = tex(rw, rh, gl.RGBA16F, true), reflD = tex(rw, rh, gl.DEPTH_COMPONENT24);
+  T = { w, h, rw, rh, color, composed, depthA, depthB, refl, all: [color, composed, depthA, depthB, refl, reflD],
+    fScene: fbo(color, depthA), fDepthB: fbo(null, depthB), fRefl: fbo(refl, reflD), fComp: fbo(composed), fComp2: fbo(composed, depthA) };
+  T.fbos = [T.fScene, T.fDepthB, T.fRefl, T.fComp, T.fComp2];
+}
+const hSplatTex = tex(DOM.tw, DOM.th, gl.RGBA16F), hATex = tex(DOM.tw, DOM.th, floatLinear ? gl.RGBA32F : gl.RGBA16F), hBTex = tex(DOM.tw, DOM.th, floatLinear ? gl.RGBA32F : gl.RGBA16F, true);
+const fSplat = fbo(hSplatTex), fHA = fbo(hATex), fHB = fbo(hBTex);
+
+// ---------- worker link ----------
+const workerUrl = URL.createObjectURL(new Blob([sharedSrc, $("sim").textContent], { type: "text/javascript" }));
+const SPRAY_MAX = 60000;
+let worker, N = 0, simS = .5, vaoP, bufA, bufB, sprayVao, sprayBuf, boxVao, boxBuf, boxCount = 0;
+let latest = null, prevAt = 0, currAt = 0, interval = 1000 / 60, simT = 0, xp = 1.5, sprayN = 0, pulse = [-1e9, 0], ready = false, booted = false;
+let ph = [0, 0], hsVal = 2, perVal = 5.4, spec = waveSpec(2, 5.4), paused = false, treeOn = false, mode = "octree", stats = {}, kernelNote = "";
+function start(s) {
+  if (worker) worker.terminate();
+  simS = s; ready = false; veil.classList.remove("gone"); veil.textContent = "Filling the cove…";
+  N = 0; latest = null;
+  worker = new Worker(workerUrl);
+  worker.onerror = e => { veil.classList.remove("gone"); veil.textContent = "The simulation failed to start: " + e.message; };
+  worker.onmessage = onMessage;
+  const pre = Math.ceil(1600 / (s * s * s) * 1.6);
+  worker.postMessage({ type: "init", s, hs: hsVal, per: perVal, bufs: [{ p: new ArrayBuffer(pre * 16), s: new ArrayBuffer(SPRAY_MAX * 32) }, { p: new ArrayBuffer(pre * 16), s: new ArrayBuffer(SPRAY_MAX * 32) }, { p: new ArrayBuffer(pre * 16), s: new ArrayBuffer(SPRAY_MAX * 32) }] });
+  worker.postMessage({ type: "search", mode }); worker.postMessage({ type: "tree", on: treeOn });
+}
+function onMessage(e) {
+  const m = e.data;
+  if (m.type === "kernelError") { kernelNote = "scalar fallback"; console.warn("Wasm SIMD kernel unavailable:", m.msg); return; }
+  if (m.type === "ready") {
+    N = m.n; kernelNote = m.simd ? "Wasm SIMD128" : "scalar JS"; ready = true; latest = null;
+    if (vaoP) { gl.deleteVertexArray(vaoP); gl.deleteBuffer(bufA); gl.deleteBuffer(bufB); }
+    vaoP = gl.createVertexArray(); bufA = gl.createBuffer(); bufB = gl.createBuffer();
+    gl.bindVertexArray(vaoP);
+    for (const [loc, b] of [[0, bufA], [1, bufB]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, N * 16, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 16, 0); }
+    if (!sprayVao) {
+      sprayVao = gl.createVertexArray(); sprayBuf = gl.createBuffer(); gl.bindVertexArray(sprayVao); gl.bindBuffer(gl.ARRAY_BUFFER, sprayBuf); gl.bufferData(gl.ARRAY_BUFFER, SPRAY_MAX * 32, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 24); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 32, 28);
+      boxVao = gl.createVertexArray(); boxBuf = gl.createBuffer(); gl.bindVertexArray(boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, boxBuf);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+    }
+    gl.bindVertexArray(null);
+    veil.classList.add("gone");
+    return;
+  }
+  if (m.type === "frame") {
+    const now = performance.now();
+    interval = interval * .85 + (now - currAt) * .15;
+    prevAt = currAt; currAt = now;
+    const arr = new Float32Array(m.p, 0, N * 4);
+    // Swap: previous becomes the "from" attribute, the new frame the "to" attribute.
+    const t = bufA; bufA = bufB; bufB = t;
+    gl.bindVertexArray(vaoP);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, arr);
+    if (!latest) { gl.bindBuffer(gl.ARRAY_BUFFER, bufA); gl.bufferSubData(gl.ARRAY_BUFFER, 0, arr); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufA); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufB); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, 0);
+    gl.bindVertexArray(null);
+    if (m.sN) { gl.bindBuffer(gl.ARRAY_BUFFER, sprayBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(m.s, 0, m.sN * 8)); }
+    sprayN = m.sN; simT = m.t; xp = m.xp; pulse = [m.pulseT, m.pulseA]; ph = [m.ph1, m.ph2]; stats = m; latest = m;
+    if (m.box) uploadBoxes(m.box);
+    worker.postMessage({ type: "ret", buf: { p: m.p, s: m.s } }, [m.p, m.s]);
+    if (rogue.disabled && m.t > m.pulseT + 6) rogue.disabled = false;
+  }
+}
+function uploadBoxes(b) {
+  const n = b.length / 7, out = new Float32Array(n * 24 * 4); let w = 0;
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  for (let i = 0; i < n; i++) {
+    const o = i * 7;
+    for (const [p, q] of E) for (const v of [p, q]) { out[w++] = v & 1 ? b[o + 3] : b[o]; out[w++] = v & 2 ? b[o + 4] : b[o + 1]; out[w++] = v & 4 ? b[o + 5] : b[o + 2]; out[w++] = b[o + 6]; }
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, boxBuf); gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW); boxCount = w / 4;
+}
+
+// ---------- frame ----------
+const mat = (loc, m) => gl.uniformMatrix4fv(loc, false, new Float32Array(m));
+const rogue = $("rogue");
+let lastT = performance.now(), frameEMA = 16, sinceAdapt = 0, statClock = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dtf = now - lastT; lastT = now; frameEMA = frameEMA * .95 + Math.min(dtf, 100) * .05;
+  sinceAdapt += dtf;
+  // Trade render resolution for frame rate when the GPU is the bottleneck.
+  if (sinceAdapt > 2500) { sinceAdapt = 0; if (frameEMA > 28 && renderScale > .55) renderScale = Math.max(.55, renderScale - .15); else if (frameEMA < 17.5 && renderScale < 1) renderScale = Math.min(1, renderScale + .1); }
+  resize();
+  const c = camera(T.w / T.h), lerp = Math.min(1, (now - currAt) / Math.max(interval, 4)), time = simT;
+  const pxScale = T.h / c.t;
+
+  const drawWorld = (view, flip, clip) => {
+    gl.disable(gl.DEPTH_TEST); gl.useProgram(pSky.p); mat(pSky.u.uInv, c.inv); gl.uniform2f(pSky.u.uT, c.t * c.aspect, c.t); gl.uniform1f(pSky.u.uTime, time); gl.uniform1f(pSky.u.uFlip, flip);
+    gl.bindVertexArray(vaoEmpty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST); gl.useProgram(pTerrain.p); mat(pTerrain.u.uV, view); mat(pTerrain.u.uP, c.proj); gl.uniform3fv(pTerrain.u.uEye, c.eye); gl.uniform1f(pTerrain.u.uTime, time); gl.uniform1f(pTerrain.u.uClip, clip);
+    gl.bindVertexArray(terrain.vao); gl.drawElements(gl.TRIANGLES, terrain.count, gl.UNSIGNED_INT, 0);
+  };
+  gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.viewport(0, 0, T.w, T.h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.fScene); gl.clear(gl.DEPTH_BUFFER_BIT);
+  drawWorld(c.view, 1, 0);
+
+  // Mirror image of rock and sky about sea level, for true reflections.
+  const mirror = c.view.slice(); mirror[8] = -mirror[8]; mirror[9] = -mirror[9]; mirror[10] = -mirror[10];
+  gl.viewport(0, 0, T.rw, T.rh); gl.bindFramebuffer(gl.FRAMEBUFFER, T.fRefl); gl.clear(gl.DEPTH_BUFFER_BIT);
+  drawWorld(mirror, -1, 1);
+
+  // Particles to surface: top-down height splat, then a wide blur.
+  gl.disable(gl.DEPTH_TEST); gl.viewport(0, 0, DOM.tw, DOM.th);
+  const domU = [DOM.x0, DOM.y0, 1 / DOM.w, 1 / DOM.h];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fSplat); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (ready && latest) {
+    gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(pSplat.p); gl.uniform1f(pSplat.u.uLerp, lerp); gl.uniform1f(pSplat.u.uRs, simS * 1.25); gl.uniform1f(pSplat.u.uPxM, DOM.tw / DOM.w); gl.uniform4fv(pSplat.u.uDom, domU);
+    gl.bindVertexArray(vaoP); gl.drawArrays(gl.POINTS, 0, N);
+    gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+  }
+  gl.useProgram(pBlur.p); gl.bindVertexArray(vaoEmpty); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(pBlur.u.uS, 0);
+  gl.uniform1f(pBlur.u.uSig, simS * .85 * DOM.tw / DOM.w);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fHA); gl.bindTexture(gl.TEXTURE_2D, hSplatTex); gl.uniform2i(pBlur.u.uDir, 1, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fHB); gl.bindTexture(gl.TEXTURE_2D, hATex); gl.uniform2i(pBlur.u.uDir, 0, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // Water over the scene, refracting the seabed and rock already drawn.
+  const blitDepth = () => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.fScene); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.fDepthB); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
+  gl.viewport(0, 0, T.w, T.h);
+  blitDepth();
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.fScene); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.fComp); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.fComp2); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  gl.useProgram(pWater.p); const W = pWater.u; mat(W.uV, c.view); mat(W.uP, c.proj); gl.uniform3fv(W.uEye, c.eye); gl.uniform1f(W.uTime, time); gl.uniform1f(W.uXp, 1.5);
+  gl.uniform3f(W.uW, spec.a * .75 * Math.min(1, time / 8), ph[0], ph[1]); gl.uniform2f(W.uK, spec.k1, spec.k2); gl.uniform2f(W.uPulse, pulse[0], pulse[1]); gl.uniform4fv(W.uDom, domU);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hBTex); gl.uniform1i(W.uH, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.color); gl.uniform1i(W.uScene, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T.depthB); gl.uniform1i(W.uDepthT, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, T.refl); gl.uniform1i(W.uRefl, 3);
+  gl.uniform1f(W.uFarSheet, 0); gl.bindVertexArray(nearWater.vao); gl.drawElements(gl.TRIANGLES, nearWater.count, gl.UNSIGNED_INT, 0);
+  gl.uniform1f(W.uFarSheet, 1); gl.bindVertexArray(ocean.vao); gl.drawElements(gl.TRIANGLES, ocean.count, gl.UNSIGNED_INT, 0);
+
+  // Spray and mist, soft against the rock and water, plus the optional octree overlay.
+  blitDepth();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, T.fComp2); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  if (sprayN && sprayVao) {
+    gl.useProgram(pSpray.p); mat(pSpray.u.uV, c.view); mat(pSpray.u.uP, c.proj); gl.uniform1f(pSpray.u.uPx, pxScale); gl.uniform2f(pSpray.u.uVp, T.w, T.h); gl.uniform3fv(pSpray.u.uEye, c.eye);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.depthB); gl.uniform1i(pSpray.u.uDepthT, 0);
+    gl.bindVertexArray(sprayVao); gl.drawArrays(gl.POINTS, 0, sprayN);
+  }
+  if (treeOn && boxCount && mode === "octree") {
+    gl.disable(gl.DEPTH_TEST); gl.useProgram(pLines.p); mat(pLines.u.uV, c.view); mat(pLines.u.uP, c.proj);
+    gl.bindVertexArray(boxVao); gl.drawArrays(gl.LINES, 0, boxCount); gl.enable(gl.DEPTH_TEST);
+  }
+  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(pPost.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.composed); gl.uniform1i(pPost.u.uC, 0);
+  gl.bindVertexArray(vaoEmpty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  statClock += dtf;
+  if (statClock > 400 && stats.search !== undefined) {
+    statClock = 0;
+    $("sN").textContent = N.toLocaleString("en-US");
+    $("sS").textContent = stats.search.toFixed(1) + " ms";
+    $("sF").textContent = stats.force.toFixed(1) + " ms";
+    $("sL").textContent = stats.leaves ? stats.leaves : "n/a";
+    $("sP").textContent = stats.leaves ? Math.round(stats.leafAvg) : "n/a";
+    $("sC").textContent = (stats.tested / Math.max(1, stats.found)).toFixed(1);
+    $("sK").textContent = mode === "octree" ? kernelNote : "scalar JS";
+    $("sR").textContent = paused ? "paused" : stats.speed >= 1 ? "real time" : stats.speed.toFixed(2) + "× slow motion";
+  }
+}
+
+// ---------- input ----------
+const ptr = new Map(); let pinch = 0;
+canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); });
+canvas.addEventListener("pointerup", e => { ptr.delete(e.pointerId); pinch = 0; });
+canvas.addEventListener("pointercancel", e => { ptr.delete(e.pointerId); pinch = 0; });
+canvas.addEventListener("pointermove", e => {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; return; }
+  cam.az = Math.max(-3.5, Math.min(-.9, cam.az - dx * .005)); cam.el = Math.max(.07, Math.min(1.25, cam.el + dy * .004));
+});
+function zoom(k) { cam.dist = Math.max(11, Math.min(85, cam.dist * k)); }
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+const syncLabels = () => { $("hsv").textContent = hsVal.toFixed(1) + " m"; $("perv").textContent = perVal.toFixed(1) + " s"; };
+function waveInput() { hsVal = +$("hs").value; perVal = +$("per").value; spec = waveSpec(hsVal, perVal); syncLabels(); worker && worker.postMessage({ type: "wave", hs: hsVal, per: perVal }); }
+$("hs").addEventListener("input", waveInput); $("per").addEventListener("input", waveInput);
+function seg(id, attr, on) { $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.getAttribute("aria-pressed") === "true") return; for (const x of $(id).children) x.setAttribute("aria-pressed", String(x === b)); on(b.dataset[attr]); }); }
+for (const b of $("res").children) if (!b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", "false");
+for (const b of $("search").children) if (!b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", "false");
+seg("res", "s", v => start(+v));
+seg("search", "m", v => { mode = v; worker.postMessage({ type: "search", mode }); boxCount = 0; });
+rogue.addEventListener("click", () => { rogue.disabled = true; worker.postMessage({ type: "rogue" }); });
+$("tree").addEventListener("click", e => { treeOn = !treeOn; e.currentTarget.setAttribute("aria-pressed", String(treeOn)); e.currentTarget.textContent = treeOn ? "Hide octree" : "Show octree"; boxCount = 0; worker.postMessage({ type: "tree", on: treeOn }); });
+$("pause").addEventListener("click", e => { paused = !paused; e.currentTarget.setAttribute("aria-pressed", String(paused)); e.currentTarget.textContent = paused ? "Resume" : "Pause"; worker.postMessage({ type: "pause", on: paused }); });
+$("collapse").addEventListener("click", e => { const closed = $("panel").classList.toggle("closed"); e.currentTarget.textContent = closed ? "show" : "hide"; e.currentTarget.setAttribute("aria-expanded", String(!closed)); });
+if (innerWidth < 1200 || innerHeight < 760) $("collapse").click();
+syncLabels();
+start(simS);
+resize();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

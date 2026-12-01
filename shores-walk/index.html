@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shores Walk</title>
+<style>:root{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+</head>
+<body>
+<style>
+  :root { --ink: #e8eef2; --dim: #9fb0bb; --panel: rgba(12, 18, 24, 0.82); --edge: rgba(255, 255, 255, 0.14); --accent: #7fd3ff; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; }
+  #hud { position: fixed; left: 10px; bottom: 8px; white-space: pre; font: 12px/1.35 ui-monospace, Consolas, monospace; color: #dfe8ee; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #err { position: fixed; left: 10px; top: 8px; right: 10px; white-space: pre-wrap; color: #ff8a80; font: 12px ui-monospace, Consolas, monospace; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  #hint { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 6px 12px; color: var(--dim); pointer-events: none; }
+  #panel { position: fixed; right: 12px; top: 12px; width: 280px; max-width: calc(100vw - 32px); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(6px); }
+  #panel h1 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+  #panel label { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; align-items: center; margin: 6px 0; color: var(--dim); }
+  #panel input[type=range] { width: 100%; accent-color: var(--accent); }
+  #panel input[type=date], #panel select { background: #0d151b; color: var(--ink); border: 1px solid var(--edge); border-radius: 5px; padding: 2px 4px; }
+  #panel .val { color: var(--ink); min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+  #panel .help { margin-top: 10px; border-top: 1px solid var(--edge); padding-top: 8px; color: var(--dim); }
+  #panel .help b { color: var(--ink); font-weight: 600; }
+  #panel small { color: var(--dim); display: block; margin-top: 4px; }
+  #status { color: var(--dim); font-size: 12px; }
+</style>
+
+
+<canvas id="c"></canvas>
+<div id="hint">Click to lock the mouse, or drag to look · WASD to move · F to fly</div>
+<div id="panel">
+  <h1>La Jolla Shores · Scripps Pier</h1>
+  <label>Time <input id="time" type="range" min="4.5" max="21" step="0.05" value="15"><span id="timeV" class="val"></span></label>
+  <label>Date <input id="date" type="date"><span></span></label>
+  <small id="dayName"></small>
+  <label>Weather <select id="wx"><option value="date">from the date</option><option value="sunsetsky">from the date, sunset sky (tests)</option><option value="clear">clear</option></select><span></span></label>
+  <label>Overlay <select id="wxo"></select><span></span></label>
+  <label>Blend <input id="wxT" type="range" min="0" max="60" step="1" value="10"><span id="wxTV" class="val"></span></label>
+  <label>Wx speed <input id="wxS" type="range" min="0" max="3" step="0.05" value="0"><span id="wxSV" class="val"></span></label>
+  <small id="wxInfo"></small>
+  <label>Tide <input id="tide" type="range" min="-0.4" max="2.0" step="0.01" value="0.8"><span id="tideV" class="val">auto</span></label>
+  <label style="grid-template-columns: 70px auto 1fr">Auto tide <input id="tideAuto" type="checkbox" checked><span></span></label>
+  <label>Quality <select id="quality"><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option></select><span></span></label>
+  <label>TAA <select id="taa"><option value="1">on</option><option value="0">off</option></select><span></span></label>
+  <label>Focus <select id="dof"><option value="robot">on the robot</option><option value="centre">autofocus, centre</option><option value="off">off (all sharp)</option></select><span></span></label>
+  <label>Aperture <input id="fnum" type="range" min="0" max="8" step="0.5" value="1"><span id="fnumV" class="val"></span></label>
+  <label>Focal <input id="focal" type="range" min="2.64" max="5.3" step="0.01" value="3.07"><span id="focalV" class="val"></span></label>
+  <label>Bloom <select id="bloom"><option value="1">on</option><option value="0">off</option></select><span></span></label>
+  <label>Motion blur <select id="mblur"><option value="0">off</option><option value="0.5">on (half shutter)</option></select><span></span></label>
+  <label>Mode <span id="modeV" class="val" style="text-align:left">Walk</span><span></span></label>
+  <div class="help">
+    <b>Click</b> to lock the mouse (or <b>drag</b> to look) · <b>WASD</b> move · <b>Shift</b> faster · <b>F</b> fly on/off · <b>Space</b> up · <b>C</b> down (dive in the sea) · <b>Wheel</b> zoom · <b>V</b> first person · <b>Esc</b> this menu
+    <small>Walk into the sea to swim; C dives, Space rises. Flight goes up to 300 m above the sea.</small>
+    <small>Time is the La Jolla clock (PST or PDT); the sun is placed by the NOAA solar position algorithm. The tide is an estimate from two constituents, not a prediction.</small>
+    <small>Buildings (c) OpenStreetMap contributors and Microsoft, ODbL 1.0. Lidar USGS 3DEP. Imagery NOAA NGS ERI.</small>
+    <small id="status"></small>
+  </div>
+</div>
+<div id="hud"></div>
+<div id="err"></div>
+<script src="sunset.js"></script>
+<script src="walk/artifact_fetch.js"></script>
+<script type="module" src="walk/walk.js"></script>
+<script type="module" src="walk/audio/engine.js"></script>
+</body>
+</html>

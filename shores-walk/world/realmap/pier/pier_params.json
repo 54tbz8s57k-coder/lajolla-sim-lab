@@ -1,0 +1,745 @@
+{
+ "note": "Scripps Pier, level A inputs, M1. Positions from lidar: nothing here rests on OSM. Written by tools/realmap_m1_gen.py from world/realmap/m1/pier_results.json. S0's numbers are in pier_params_s0_osm.json. Origin at the measured end minus the published length; +x seaward, +y south side, ground metres.",
+ "plan_source": "lidar_m1",
+ "base_XZ": {
+  "value": [
+   5702.214,
+   3333.652
+  ],
+  "tol_m": 0.5,
+  "label": "C: computed, not seen. Axis by 2016 lidar moved across onto D24, end by 2014 lidar, then back by the published length 330.4"
+ },
+ "end_XZ": {
+  "value": [
+   5389.963,
+   3226.051
+  ],
+  "tol_m": 0.5,
+  "label": "M along: 2014 lidar half-density crossing, only 2014 reaches it, and 2014 sits about 0.5 m off D24 along the pier. M across: 2016 line moved onto D24"
+ },
+ "length": {
+  "value": 330.4,
+  "tol_m": 1,
+  "label": "O, Shore Stations"
+ },
+ "deck_width_narrow": {
+  "value": 6.858,
+  "tol_m": 0.05,
+  "label": "O"
+ },
+ "narrow_y": {
+  "value": [
+   -3.429,
+   3.429
+  ],
+  "tol_m": 0.3,
+  "label": "O, published 6.858 m, centred on the lidar axis. Lidar widths 6.62 m (2016) and 7.14 m (2014) bracket it [M]"
+ },
+ "head_y": {
+  "value": [
+   -3.61,
+   10.89
+  ],
+  "tol_m": 1,
+  "label": "M, 2014 lidar deck band; published width 14.02 m"
+ },
+ "head_start_x": {
+  "value": 289.1,
+  "tol_m": 2,
+  "label": "M, 2014 lidar, 4 m stations"
+ },
+ "deck_top_navd88": {
+  "value": [
+   [
+    0.0,
+    9.193
+   ],
+   [
+    20.0,
+    9.245
+   ],
+   [
+    40.0,
+    9.307
+   ],
+   [
+    60.0,
+    9.37
+   ],
+   [
+    90.0,
+    9.453
+   ],
+   [
+    120.0,
+    9.558
+   ],
+   [
+    150.0,
+    9.622
+   ],
+   [
+    200.0,
+    9.737
+   ],
+   [
+    250.0,
+    9.87
+   ],
+   [
+    285.0,
+    10.009
+   ],
+   [
+    307.43,
+    10.087
+   ],
+   [
+    330.4,
+    10.087
+   ]
+  ],
+  "tol_m": 0.1,
+  "label": "M, knots fitted to 2016 lidar bins after the S-02 shift, x up to 285; then mark V [O], held to the end"
+ },
+ "bent_spacing": {
+  "value": 9.144,
+  "tol_m": 0.2,
+  "label": "E, three checks. Not measured: comb test failed"
+ },
+ "first_bent_x": {
+  "value": 3.7,
+  "tol_m": 2,
+  "label": "E, from piling 17, station now on the lidar axis. Not measured: comb test failed"
+ },
+ "regular_bents": {
+  "value": 31,
+  "tol": 1,
+  "label": "M, photo count"
+ },
+ "pile_centres": {
+  "value": 4.0,
+  "tol_m": 0.3,
+  "label": "C, photo"
+ },
+ "pile_across_flats": {
+  "value": 0.6,
+  "tol_m": 0.1,
+  "label": "E"
+ },
+ "cap_length": {
+  "value": 7.4,
+  "tol_m": 0.4,
+  "label": "C, photo"
+ },
+ "cap_depth": {
+  "value": 1.1,
+  "tol_m": 0.2,
+  "label": "C, photo"
+ },
+ "cap_width_x": {
+  "value": 1.0,
+  "tol_m": 0.3,
+  "label": "E"
+ },
+ "deck_structure_depth": {
+  "value": 0.75,
+  "tol_m": 0.15,
+  "label": "E"
+ },
+ "rail_heights": {
+  "value": [
+   1.07,
+   0.7,
+   0.35
+  ],
+  "tol_m": 0.15,
+  "label": "E"
+ },
+ "rail_section": {
+  "value": 0.1,
+  "label": "E, level A only"
+ },
+ "head_rows": {
+  "value": [
+   [
+    292.0,
+    [
+     -2.0,
+     2.0,
+     6.0,
+     10.0
+    ]
+   ],
+   [
+    297.0,
+    [
+     -2.0,
+     2.0,
+     5.0,
+     8.0,
+     10.5
+    ]
+   ],
+   [
+    302.0,
+    [
+     -2.0,
+     2.0,
+     5.0,
+     8.0,
+     10.5
+    ]
+   ],
+   [
+    314.0,
+    [
+     -2.0,
+     2.0,
+     6.0,
+     10.0
+    ]
+   ],
+   [
+    328.0,
+    [
+     -2.0,
+     1.5,
+     5.0,
+     8.0,
+     10.5
+    ]
+   ]
+  ],
+  "label": "E, a placeholder layout, as in S0. Lidar did not see piles: see the report's PIER-PILES"
+ },
+ "boxes": {
+  "value": [
+   {
+    "name": "building",
+    "x": [
+     291.67,
+     303.95
+    ],
+    "y": [
+     1.63,
+     10.12
+    ],
+    "h": 4.66
+   },
+   {
+    "name": "hut_a",
+    "x": [
+     322.64,
+     330.4
+    ],
+    "y": [
+     4.61,
+     10.89
+    ],
+    "h": 2.79
+   },
+   {
+    "name": "hut_b",
+    "x": [
+     322.94,
+     328.89
+    ],
+    "y": [
+     -2.45,
+     1.64
+    ],
+    "h": 2.28
+   }
+  ],
+  "label": "M, 2014 lidar returns above the deck (1st to 99th percentile extents). Few returns: position within about 1 m, height p95"
+ },
+ "boxes_note": {
+  "value": "superseded for the walk by head_parts (5 Nov). Survey: building h 4.66 was the p95 of walls+rail+masts (roof is 2.97); hut_a ran 2.6 m too far seaward and 1.3-2 m too far south. hut_b is right.",
+  "label": "M, research_notes/Pier head/pier_head_survey.md section 5"
+ },
+ "head_parts": {
+  "note": "Pier head and deck parts for walk/pier.js (5 Nov 2026, user: build them). Frame: a along the axis from the base, c across (+ south), h metres above the local deck top (pier.js deckTop). Sources: research_notes/Pier head/pier_head_survey.md (lidar 2014 QL2 + NCMP, ortho 2026) and pier_head_reference.md (photos). O official, M measured, E estimated, C computed, P photo estimate (scaled against known sizes, about +-25 %).",
+  "pump_house": {
+   "value": {
+    "a": [
+     292.85,
+     303.56
+    ],
+    "c": [
+     1.3,
+     9.9
+    ],
+    "h": 2.97,
+    "roof_slab": 0.15,
+    "overhang": 0.1
+   },
+   "label": "M plan and roof height: survey cluster 1 (QL2 a 293.07-303.82, c 1.38-9.83, roof 2.97; NCMP roof 2.97); roof slab and overhang E"
+  },
+  "pump_house_rail": {
+   "value": {
+    "bars": [
+     4.05,
+     3.66,
+     3.3
+    ],
+    "post_spacing": 2.5,
+    "section": [
+     0.05,
+     0.07
+    ]
+   },
+   "label": "M top 4.05 (cluster 1b ring); bar heights, spacing and section P (pumphouse_roof_platform_01, weathered grey timber)"
+  },
+  "pump_house_porch": {
+   "value": {
+    "a": [
+     291.27,
+     292.85
+    ],
+    "c": [
+     2.25,
+     4.12
+    ],
+    "h": 2.56
+   },
+   "label": "M lidar cluster 1d (2.56 m); drawn as a canopy on two posts E"
+  },
+  "pump_house_doors": {
+   "value": {
+    "east_c": [
+     [
+      2.55,
+      3.65
+     ],
+     [
+      6.3,
+      7.4
+     ]
+    ],
+    "h": 2.1,
+    "south_panel_a": [
+     297.0,
+     298.4
+    ],
+    "south_panel_h": [
+     0.8,
+     2.2
+    ]
+   },
+   "label": "P: two blue steel doors on the east (landward) face and a blue panel on the south face (pumphouse_east_doors_01, head_from_beach_south_02_crop); positions E"
+  },
+  "pump_house_window": {
+   "value": {
+    "a": [
+     295.4,
+     302.2
+    ],
+    "h": [
+     1.25,
+     1.95
+    ]
+   },
+   "label": "E: a strip of wide windows of the lab room, put on the north (walkway) face; the reference says the lab has a window strip, the side is not confirmed"
+  },
+  "shed_north": {
+   "value": {
+    "a": [
+     322.69,
+     328.7
+    ],
+    "c": [
+     -2.69,
+     1.42
+    ],
+    "h": 2.32,
+    "door_c": [
+     -1.35,
+     -0.35
+    ],
+    "door_h": 2.0,
+    "overhang": 0.08
+   },
+   "label": "M lidar cluster 5 (QL2 + NCMP, roof 2.32); door on the landward face P (head_end_sheds_hoist_beam_01); overhang E"
+  },
+  "shed_south": {
+   "value": {
+    "a": [
+     322.73,
+     327.84
+    ],
+    "c": [
+     4.3,
+     8.8
+    ],
+    "h": 2.3,
+    "door_c": [
+     4.9,
+     5.9
+    ],
+    "door_h": 2.0,
+    "ac_c": [
+     6.5,
+     7.3
+    ],
+    "ac_h": [
+     1.25,
+     1.75
+    ],
+    "ac_depth": 0.45,
+    "overhang": 0.08
+   },
+   "label": "M lidar cluster 6 (p2-p98 c 4.28-8.77, roof 2.30); door and window air-conditioner on the landward face P"
+  },
+  "runways": {
+   "value": {
+    "a": [
+     311.6,
+     320.15
+    ],
+    "c": [
+     -7.0,
+     14.0
+    ],
+    "top": 5.45,
+    "depth": 0.6,
+    "width": 0.3
+   },
+   "label": "M plan and top: clusters 2-3 (a 311.10-312.10 and 319.81-320.57; c -7.0..+14.0; p95 5.53 / 5.61), centres C; I-section depth and width P"
+  },
+  "runway_legs": {
+   "value": {
+    "c": [
+     -3.05,
+     10.3
+    ],
+    "splay": 1.25,
+    "r": 0.11
+   },
+   "label": "P: A-frame legs just inside each deck edge (hoist_bridge_crane_01, head_end_sheds_hoist_beam_01); the lidar misses them"
+  },
+  "bridge": {
+   "value": {
+    "a": [
+     311.72,
+     319.44
+    ],
+    "c": [
+     4.13,
+     6.63
+    ],
+    "top": 6.2,
+    "trolley": [
+     1.2,
+     1.0,
+     0.6
+    ]
+   },
+   "label": "M position and top: cluster 4 on 28 Aug 2014 NCMP (it moves in c: -3.7 in Nov 2014); girders and trolley P"
+  },
+  "guyed_mast": {
+   "value": {
+    "a": 298.6,
+    "c": 5.6,
+    "top": 16.5,
+    "r": 0.075,
+    "guy_top": 15.2
+   },
+   "label": "P: top 16-17 m above the deck (photo, scaled on the runway); the lidar's 9.8 m is a lower bound for slim masts; position P"
+  },
+  "lattice_towers": {
+   "value": [
+    [
+     294.3,
+     2.3,
+     10.5
+    ],
+    [
+     302.9,
+     3.4,
+     12.5
+    ]
+   ],
+   "label": "a, c, top. P heights 10.5 and 12.5 (photos); M lower bounds 9.81 at a 302-304, c 3-7 and 5.7 at a 293 (cluster 1c); triangular, face 0.4 P"
+  },
+  "roof_poles": {
+   "value": [
+    [
+     298.6,
+     9.0,
+     6.7
+    ],
+    [
+     296.0,
+     8.6,
+     5.2
+    ],
+    [
+     300.8,
+     1.8,
+     6.0
+    ]
+   ],
+   "label": "a, c, top. M first (cluster 1c, 6.7 m at a 298-299, c 9); others P (pumphouse_roof_platform_01 met poles)"
+  },
+  "shed_mast": {
+   "value": {
+    "a": 328.3,
+    "c": 8.6,
+    "top": 10.24,
+    "r": 0.17
+   },
+   "label": "M top 10.24 (cluster 7, QL2 10.24 / NCMP 10.25); white pipe, radius P"
+  },
+  "end_pole": {
+   "value": {
+    "a": 330.25,
+    "c": 3.35,
+    "top": 7.9,
+    "r": 0.06
+   },
+   "label": "M cluster 8 (max 7.91 QL2)"
+  },
+  "davit": {
+   "value": {
+    "a": 301.0,
+    "c": [
+     -3.3,
+     -5.0
+    ],
+    "top": 3.72
+   },
+   "label": "M cluster 11 (a 299.2-303.0, c -5.05..-2.63, 3.72 m); shape E"
+  },
+  "booms": {
+   "value": [
+    [
+     330.25,
+     -3.45,
+     0.15,
+     3.0,
+     333.9,
+     -7.4,
+     2.9
+    ],
+    [
+     330.25,
+     10.75,
+     0.15,
+     4.75,
+     333.4,
+     13.1,
+     4.0
+    ],
+    [
+     290.0,
+     10.8,
+     0.1,
+     1.6,
+     289.0,
+     13.8,
+     2.2
+    ]
+   ],
+   "label": "root a, root c, root low h, root high h, tip a, tip c, tip h. NW and SW: M lidar clusters 9-10 (NW 1.3-3.0, SW to 4.77); landward south: ortho only, heights E"
+  },
+  "ladder_cage": {
+   "value": {
+    "a": [
+     328.85,
+     330.15
+    ],
+    "c": [
+     -3.55,
+     -2.3
+    ],
+    "h": 2.2
+   },
+   "label": "M plan from the ortho (NW end corner, about +-0.5); size P (ladder_cage_01)"
+  },
+  "chain_ladder": {
+   "value": {
+    "a": 329.5,
+    "c": -3.72,
+    "width": 0.45,
+    "rung": 0.3,
+    "bottom_y": 0.3
+   },
+   "label": "P (ladder_chain_down_01): two chains and rungs from the NW well to the sea"
+  },
+  "north_stair": {
+   "value": {
+    "a": [
+     304.0,
+     310.0,
+     311.6
+    ],
+    "c": [
+     -4.7,
+     -3.7
+    ],
+    "drop": 4.2,
+    "flights": 2
+   },
+   "label": "P: diver stair on the north face (Scripps page; head_hoist_masts_from_north_02_crop, head_from_beach_north_01), two flights to a landing near the water; position along a E"
+  },
+  "head_lamp": {
+   "value": {
+    "a": 306.2,
+    "c": -3.25,
+    "top": 5.6
+   },
+   "label": "P: gooseneck pole lamp by the pump house (head_hoist_masts_from_north_02_crop)"
+  },
+  "boats": {
+   "value": [
+    [
+     281.0,
+     287.0,
+     -2.3
+    ],
+    [
+     292.6,
+     298.4,
+     -2.3
+    ],
+    [
+     302.2,
+     308.0,
+     -2.3
+    ]
+   ],
+   "label": "a0, a1, centre c. M places: north-lane objects 1.2-1.5 m high (clusters 12-13; ortho 2026 boat at a 281-287); they move. Shape P: white hull, blue cover"
+  },
+  "strainer": {
+   "value": {
+    "a": [
+     286.2,
+     289.0
+    ],
+    "c": [
+     1.0,
+     2.4
+    ],
+    "h": 1.5
+   },
+   "label": "P (head_seawater_strainer_01): stainless tank with a blue lid next to the trough, landward of the pump house"
+  },
+  "trough": {
+   "value": {
+    "a": [
+     12.0,
+     289.1
+    ],
+    "c_from_south_edge": [
+     0.1,
+     0.9
+    ],
+    "h": 0.38
+   },
+   "label": "P: covered seawater trough along the south edge of the strip with a white inner curb (deck_walk_to_head_01, deck_strip_trough_south_01)"
+  },
+  "rail_north_strip": {
+   "value": {
+    "top": 0.96,
+    "post_spacing": 1.8,
+    "bow": 0.1,
+    "cables": 6
+   },
+   "label": "M top 0.96 (survey, strip north p50); 2026 cable rail with bowed posts, spacing and bow P (rail_north_cable_01_crop)"
+  },
+  "rail_south_strip": {
+   "value": {
+    "bars": [
+     1.15,
+     0.77,
+     0.4
+    ],
+    "post_spacing": 2.7,
+    "post_drop": 0.55
+   },
+   "label": "M top 1.15 (survey, strip south p50); timber rails on steel posts bolted outside the fascia, lower bars and spacing P (rail_south_wood_fascia_01_crop)"
+  },
+  "rail_head": {
+   "value": {
+    "bars": [
+     1.0,
+     0.65,
+     0.32
+    ],
+    "post_spacing": 2.5,
+    "gaps_a": [
+     [
+      310.2,
+      313.0
+     ],
+     [
+      318.8,
+      321.5
+     ]
+    ]
+   },
+   "label": "M top 0.92-1.05 (clusters 14-16); timber, breaks at the two hoist launch bays P"
+  },
+  "north_conduits": {
+   "value": {
+    "h": [
+     -0.3,
+     -0.46
+    ],
+    "r": 0.05,
+    "out": 0.12
+   },
+   "label": "P: two galvanised conduits on standoffs along the north fascia (rail_north_cable_01_crop, head_from_beach_north_01)"
+  },
+  "cap_corbel": {
+   "value": {
+    "inner_c": 2.95,
+    "end_h": 0.4
+   },
+   "label": "P: bent cap ends are corbels with a sloped underside (rail_south_wood_fascia_01_crop): the underside rises from |c| 2.95 at the cap bottom to 0.40 m below the cap top at the end"
+  },
+  "root_gate": {
+   "value": {
+    "a": [
+     9.0,
+     11.4
+    ],
+    "top": 4.05,
+    "panel_h": 3.3,
+    "centre_c": 1.05,
+    "guard_r": 2.2
+   },
+   "label": "M a 8.85-11.53 and top 4.02-4.07 (survey section 3, all four surveys); frame, chain-link, open double gate, sign panel and curved guard panels P (root_gate_01)"
+  },
+  "poles": {
+   "value": [
+    [
+     0.5,
+     4.6,
+     4.9,
+     0.08
+    ],
+    [
+     18.7,
+     -2.85,
+     6.0,
+     0.07
+    ],
+    [
+     191.5,
+     -3.25,
+     4.4,
+     0.05
+    ]
+   ],
+   "label": "a, c, top, r. M (survey section 3: root post 4.9, north pole 6.0, mid-pier pole 4.4 seen in 2014; a rail instrument mast with a box is there in 2026, P)"
+  },
+  "lamp_row": {
+   "value": {
+    "removed": true
+   },
+   "label": "M absence: no row of lamp posts in any lidar survey (nothing between a 20 and 289 over 3 m) nor in 2022/2026 daylight photos. The v108 30.48 m lamp row was removed"
+  }
+ }
+}
