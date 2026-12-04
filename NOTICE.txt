@@ -8,6 +8,8 @@ Some pages include third-party assets credited in place. Examples:
 - Shores Walk: buildings (c) OpenStreetMap contributors and Microsoft, ODbL 1.0; lidar USGS 3DEP; imagery NOAA NGS ERI.
   Sound clips are openly licensed recordings; each clip's author, licence and source are listed in
   shores-walk/walk/audio/clips.json. CC BY-SA clips keep that licence.
+- Living Map and Shores Walk: Seafloor depth: USGS CoNED topobathymetric model (CC0). Rock, surfgrass and kelp: San Diego Nearshore Habitat Mapping Program (KTU+A for SANDAG, multibeam by Thales GeoSolutions), via the California Coastal Sediment Management Workgroup.
+- The Shores Walk building data derived from OpenStreetMap is made available under the ODbL 1.0 (opendatacommons.org/licenses/odbl/1-0/).
 - Cove Surge: neighbour-search method from Fernandez-Fernandez et al. 2022.
 - Fonts are loaded from Google Fonts where a page uses them.
 
